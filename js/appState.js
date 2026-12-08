@@ -3,6 +3,8 @@
 //Global variables
 const appState = {
 	lastUrl: "",
+	currentMediaKey: null,
+	currentMediaUrl: "",
 	lastSetBy: "",
 	lastResponseType: "",
 	lastResponseText: "",

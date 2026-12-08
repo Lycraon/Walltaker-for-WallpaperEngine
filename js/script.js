@@ -601,7 +601,7 @@ function ChangeSettings() {
 			background-repeat: no-repeat;
 			object-fit: ${settings.objfit} !important;
 			position: absolute;
-			content: url(${appState.lastUrl || ''});
+			content: url(${appState.currentMediaUrl || appState.lastUrl || ''});
 		}
 	`;
 
@@ -635,7 +635,6 @@ function SetVideoSettings(bVid) {
   bVid.defaultMuted = appState.videoMuted;
   bVid.autoplay = settings.autoplay == 'true';
   bVid.loop = settings.loop == 'true';
-  bVid.load();
 }
 
 //takes WallpaperEngine color string and converts it into (usable) rgb/rgba format
@@ -659,9 +658,22 @@ function GetRGBColor(customColor) {
 }
 
 function clearBackground() {
+  appState.currentMediaKey = null;
+  appState.currentMediaUrl = '';
   appState.bOpacity = '0';
   $('#bVid').attr('src', '');
   $('#bImg').attr('src', '');
+}
+
+function GetMediaKey(url) {
+  // e621 media filenames contain the content MD5, including on proxy hosts.
+  const pathname = new URL(url, 'https://localhost/').pathname;
+  const match = pathname.match(/\/([a-f0-9]{32})\.([a-z0-9]+)$/i);
+  if (!match) return `url:${url}`;
+
+  // Samples/previews and different formats must still be applied separately.
+  const variant = pathname.match(/\/data\/(sample|preview)\//i)?.[1] || 'original';
+  return `md5:${match[1]}:${variant}:${match[2]}`.toLowerCase();
 }
 
 function UpdatePostUrl(url) {
@@ -670,9 +682,13 @@ function UpdatePostUrl(url) {
     return;
   }
 
+  const mediaKey = GetMediaKey(url);
+  if (mediaKey === appState.currentMediaKey) return;
+
   appState.bOpacity = settings.background_opacity;
 
-  const filetype = url.split('.').pop().toString().toLowerCase();
+  const filetype = new URL(url, 'https://localhost/').pathname
+    .split('.').pop().toLowerCase();
   if (['mp4', 'webm', 'ogg'].includes(filetype)) {
     //Handle video
     updateMedia('#bVid', url, '#bImg');
@@ -681,6 +697,9 @@ function UpdatePostUrl(url) {
     preloadImage(url);
     updateMedia('#bImg', url, '#bVid');
   }
+
+  appState.currentMediaKey = mediaKey;
+  appState.currentMediaUrl = url;
 }
 
 function preloadImage(url) {
@@ -869,6 +888,7 @@ function NewPost_ProcessE6(variables) {
 function hasPostChanged(data) {
   return (
     appState.lastUrl != data.post_url_backup ||
+    (data.set_by || null) != (appState.lastSetBy || null) ||
     data.response_text != appState.lastResponseText ||
     data.response_type != appState.lastResponseType
   );
