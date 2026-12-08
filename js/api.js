@@ -243,7 +243,7 @@ class E6Api_ {
 
 class WalltakerApi_ {
 	static API_KEY_LENGTH = 8;
-	static DEFAULT_SERVER_URL = "https://walltaker.joi.how";
+	static DEFAULT_SERVER_URL = "https://www.walltaker.com";
 	static url = WalltakerApi_.GetApiUrl(WalltakerApi_.DEFAULT_SERVER_URL);
 
 	static AppInfo;

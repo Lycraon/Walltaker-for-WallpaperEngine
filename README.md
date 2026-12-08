@@ -2,7 +2,7 @@
 
 A wallpaper for Wallpaper Engine that show a e621 post from your walltaker link as your background
 <br>
-You need a link-id from <https://walltaker.joi.how/> for this Wallpaper to work.<br>
+You need a link-id from <https://www.walltaker.com/> for this Wallpaper to work.<br>
 <br>
 
 ### **Note!** When walltaker pauses the background you will be shown as offline on walltaker,<br>
@@ -80,7 +80,7 @@ This Option is required for the Wallpaper to work it defines the link from witch
 
 The Walltaker instance the wallpaper connects to.
 
-Default: `https://walltaker.joi.how`
+Default: `https://www.walltaker.com`
 
 ### "api_key"
 

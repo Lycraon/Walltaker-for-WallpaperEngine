@@ -2,7 +2,7 @@
 const settings = {
 	overrideURL: "", // Put an Url here to only show this url (must be link to picture/video (static pages on e621))
 	volume: "1",
-	serverURL: "https://walltaker.joi.how",
+	serverURL: "https://www.walltaker.com",
 	linkID: "",
 	api_key: "",
 	textColor: "255 255 255",
