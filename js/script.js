@@ -1267,14 +1267,14 @@ function getAddFavHtml(state) {
 function setE6Info(data) {
   console.log('setting e6 info');
   //enable button
-  appState.e6States.lastMd5 = data.file.md5;
+  appState.e6States.lastMd5 = data.files.meta.md5;
   appState.e6States.lastUser = settings.e6_user;
   appState.e6States.lastApiKey = settings.e6_api;
-  let state = data.is_favorited ? 'isFav' : 'addFav';
+  let state = data.stats.is_favorited ? 'isFav' : 'addFav';
 
   $('#addFav').attr('disabled', false);
   $('#addFav').html(getAddFavHtml(state));
-  console.log(`[e6] Post ID: ${data.id}, Favorited: ${data.is_favorited}`);
+  console.log(`[e6] Post ID: ${data.id}, Favorited: ${data.stats.is_favorited}`);
   appState.lastPostId = data.id;
 }
 
