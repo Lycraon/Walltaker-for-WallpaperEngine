@@ -1,6 +1,6 @@
 {
 	"contentrating" : "Everyone",
-	"description" : "Uses walltaker.joi.how Link to show Backgrounds",
+	"description" : "Uses www.walltaker.com Link to show Backgrounds",
 	"file" : "Index.html",
 	"general" : 
 	{
@@ -20,7 +20,7 @@
 				"order" : 102,
 				"text" : "Walltaker server URL",
 				"type" : "textinput",
-				"value" : "https://walltaker.joi.how"
+				"value" : "https://www.walltaker.com"
 			},
 			"area_maxWidth" : 
 			{
