@@ -1,0 +1,87 @@
+name: Release Wallpaper
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Package Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Release tag '$TAG' must use format vX.Y.Z or vX.Y.Z-suffix"
+            exit 1
+          fi
+
+          echo "RELEASE_VERSION=$TAG" >> "$GITHUB_ENV"
+
+      - name: Sync app metadata version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+
+          metadata_path = Path("js/metadata.js")
+          text = metadata_path.read_text(encoding="utf-8")
+          version = os.environ["RELEASE_VERSION"]
+
+          text, count = re.subn(
+              r'(\bversion\s*:\s*)["\'][^"\']*["\']',
+              rf'\1"{version}"',
+              text,
+              count=1,
+          )
+          if count != 1:
+              raise RuntimeError("Could not find exactly one app version in js/metadata.js")
+
+          metadata_path.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Verify app metadata version
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -F 'version: "' >> /dev/null
+          grep -F "version: \"${RELEASE_VERSION}\"" js/metadata.js
+
+      - name: Package wallpaper
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARCHIVE="Walltaker-for-WallpaperEngine-${RELEASE_VERSION}.zip"
+          echo "ARCHIVE_NAME=$ARCHIVE" >> "$GITHUB_ENV"
+
+          mkdir -p package
+          cp -R \
+            Index.html \
+            project.json \
+            js \
+            styles \
+            jQuery \
+            fontawesome-free-6.7.2 \
+            package/
+          (cd package && zip -r "../$ARCHIVE" .)
+
+      - name: Upload release archive
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ARCHIVE_NAME }}
