@@ -35,5 +35,6 @@ export const appState = {
 		lastApiKey: null,
 		overrideUpdate: false,
 		isFavorited: null,
+		connectionSuccess: null,
 	},
 };

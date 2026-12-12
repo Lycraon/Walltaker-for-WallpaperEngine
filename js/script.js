@@ -42,6 +42,7 @@ const WalltakerApi = new WalltakerApi_(appInfo);
 
 function refreshDebugInfo() {
   const baseUrl = WalltakerApi_.NormalizeServerUrl(settings.serverURL);
+  //const mediaProxyUrl = getMediaProxyUrl();
   const linkID = settings.linkID?.trim();
 
   debug.set('app', {
@@ -52,6 +53,7 @@ function refreshDebugInfo() {
     id: linkID || null,
     base_url: baseUrl,
     url: linkID ? `${baseUrl}/links/${linkID}` : null,
+    //proxy_url: mediaProxyUrl,
   });
   debug.set('api_key', {
     valid: WalltakerApi_.IsAPIKeyValid(settings.api_key),
@@ -63,6 +65,7 @@ function refreshDebugInfo() {
   });
   debug.set('e6', {
     user: settings.e6_user?.trim() || null,
+    connected: appState.e6States.connectionSuccess,
     md5: appState.currentMd5,
     favorited: appState.e6States.isFavorited,
   });
@@ -803,14 +806,31 @@ function clearBackground() {
 }
 
 function GetMediaKey(url) {
-  // e621 media filenames contain the content MD5, including on proxy hosts.
-  const pathname = new URL(url, 'https://localhost/').pathname;
-  const match = pathname.match(/\/([a-f0-9]{32})\.([a-z0-9]+)$/i);
-  if (!match) return `url:${url}`;
+  const md5 = GetMd5(url);
+  if (md5) return `md5:${md5}`;
+  return `url:${url}`;
+}
 
-  // Samples/previews and different formats must still be applied separately.
-  const variant = pathname.match(/\/data\/(sample|preview)\//i)?.[1] || 'original';
-  return `md5:${match[1]}:${variant}:${match[2]}`.toLowerCase();
+function getMediaProxyUrl() {
+  return WalltakerApi_.NormalizeServerUrl(
+    settings.mediaProxyURL?.trim() || settings.serverURL
+  );
+}
+
+function isMediaProxyUrl(parsedUrl) {
+  try {
+    const proxyUrl = new URL(getMediaProxyUrl());
+    return (
+      parsedUrl.origin === proxyUrl.origin ||
+      parsedUrl.pathname.includes('/e621-media')
+    );
+  } catch (error) {
+    log.warn('GetMd5', 'Invalid media proxy URL', {
+      mediaProxyURL: settings.mediaProxyURL,
+      error: error.message,
+    });
+    return false;
+  }
 }
 
 function UpdatePostUrl(url) {
@@ -825,7 +845,7 @@ function UpdatePostUrl(url) {
 
   appState.bOpacity = settings.background_opacity;
 
-  const filetype = new URL(url, 'https://localhost/').pathname
+  const filetype = new URL(url).pathname
     .split('.').pop().toLowerCase();
   if (['mp4', 'webm', 'ogg'].includes(filetype)) {
     //Handle video
@@ -1069,7 +1089,7 @@ function setNewPost(data) {
   UpdateAppLinkState(data);
   ChangeSettings();
   watchSetterUser(data.set_by, true);
-  _ = e6_Update();
+  void e6_Update();
 }
 
 function generateAreaContents(data) {
@@ -1397,19 +1417,26 @@ async function e6_Update() {
       settings.e6_user,
       settings.e6_api
     );
-    if (e6Data?.posts?.[0]) {
-      setE6Info(e6Data.posts[0]);
+    appState.e6States.connectionSuccess = e6Data !== null;
+    const post = Array.isArray(e6Data) ? e6Data[0] : e6Data?.posts?.[0];
+    if (post) {
+      setE6Info(post);
       debug.clearError('e6');
       refreshDebugView();
     } else {
       console.log('[script::e6_Update]', 'No e6 data found, disabling UI...');
+      appState.e6States.isFavorited = null;
+      refreshDebugInfo();
+      refreshDebugView();
       //disable button
       $('#addFav').attr('disabled', true);
       $('#addFav').html(getAddFavHtml('noData'));
     }
   } catch (error) {
     console.error('[script::e6_Update]', 'Error updating e6 data:', error);
+    appState.e6States.connectionSuccess = false;
     debug.setError('e6', error);
+    refreshDebugInfo();
     refreshDebugView();
     //disavle button
     $('#addFav').attr('disabled', true);
@@ -1544,7 +1571,63 @@ function processSetterLinkInfos(userData) {
 }
 
 function GetMd5(url) {
-  return url.split('/').pop().split('.')[0];
+  if (!url?.trim()) return null;
+
+  try {
+    const parsed = new URL(url);
+    if (isMediaProxyUrl(parsed)) {
+      return getMd5FromProxy(url);
+    }
+
+    const filename = parsed.pathname.split('/').pop();
+    const filenameMatch = /^([a-f0-9]{32})(?:\.[a-z0-9]+)?$/i.exec(filename || '');
+    return filenameMatch?.[1]?.toLowerCase() || null;
+  } catch (error) {
+    log.warn('GetMd5', 'Could not parse media URL', {
+      url,
+      error: error.message,
+    });
+    return null;
+  }
+}
+
+function getMd5FromProxy(url) {
+  const parsed = new URL(url);
+  const token = parsed.searchParams.get('token');
+  if (!token) {
+    return null;
+  }
+
+  try {
+    const encodedMetadata = decodeURIComponent(token).split('--')[0];
+    const metadataBase64 = encodedMetadata
+      .replaceAll('-', '+')
+      .replaceAll('_', '/');
+    const paddedMetadata = metadataBase64.padEnd(
+      Math.ceil(metadataBase64.length / 4) * 4,
+      '='
+    );
+    const metadata = JSON.parse(atob(paddedMetadata));
+    const nestedMessage = metadata?._rails?.message;
+    if (!nestedMessage) return null;
+
+    const nestedBase64 = nestedMessage
+      .replaceAll('-', '+')
+      .replaceAll('_', '/');
+    const paddedNested = nestedBase64.padEnd(
+      Math.ceil(nestedBase64.length / 4) * 4,
+      '='
+    );
+    const nestedUrl = atob(paddedNested);
+    const md5Match = /([a-f0-9]{32})(?:\.[a-z0-9]+)?/i.exec(nestedUrl);
+    return md5Match?.[1]?.toLowerCase() || null;
+  } catch (error) {
+    log.warn('GetMd5', 'Could not decode media proxy token', {
+      url,
+      error: error.message,
+    });
+    return null;
+  }
 }
 
 //sends POST to Website and passes data to setNewPost
