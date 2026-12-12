@@ -5,13 +5,23 @@ import { areaNames, areas } from "./areas.js";
 import { settings } from "./settings.js";
 import { packWeights, reactions, reacts } from "./reactions.js";
 import { appState } from "./appState.js";
-import {
-  Debug,
-  clearDebugError,
-  generateDebugView,
-  setDebugError,
-} from "./debug.js";
+import { Debug } from "./debug.js";
+import { Logger } from "./logger.js";
+import { Events } from "./events.js";
 import { E6Api_, WalltakerApi_ } from "./api.js";
+
+const log = new Logger("script");
+const debug = new Debug();
+
+function initEvents() {
+  new Events({
+    setAddFavEvents,
+    setbImgEvents,
+    setbVideoEvents,
+    setReactDropdownEvents,
+    setReactButtonsEvents,
+  }).init();
+}
 
 function addStylesheet(path) {
   if (document.querySelector(`link[href="${path}"], link[href="./${path}"]`)) {
@@ -31,29 +41,27 @@ const E6Api = new E6Api_(appInfo);
 const WalltakerApi = new WalltakerApi_(appInfo);
 
 function refreshDebugInfo() {
-  if (typeof Debug === 'undefined') return;
-
   const baseUrl = WalltakerApi_.NormalizeServerUrl(settings.serverURL);
   const linkID = settings.linkID?.trim();
 
-  Debug.set('app', {
+  debug.set('app', {
     name: appInfo.name,
     version: appInfo.version,
   });
-  Debug.set('link', {
+  debug.set('link', {
     id: linkID || null,
     base_url: baseUrl,
     url: linkID ? `${baseUrl}/links/${linkID}` : null,
   });
-  Debug.set('api_key', {
+  debug.set('api_key', {
     valid: WalltakerApi_.IsAPIKeyValid(settings.api_key),
   });
-  Debug.set('media', {
+  debug.set('media', {
     key: appState.currentMediaKey,
     url: appState.currentMediaUrl,
     md5: appState.currentMd5,
   });
-  Debug.set('e6', {
+  debug.set('e6', {
     user: settings.e6_user?.trim() || null,
     md5: appState.currentMd5,
     favorited: appState.e6States.isFavorited,
@@ -77,7 +85,7 @@ function clearWalltakerReconnect() {
 function showWalltakerError(message) {
   $('#centerMessage').html(message);
   SetVisible('#rcenter-center');
-  setDebugError('walltaker', message);
+  debug.setError('walltaker', message);
   refreshDebugView();
   refreshDebugInfo();
 }
@@ -220,12 +228,12 @@ function connectWalltakerSocket() {
   });
   appState.walltakerSubscriptionIdentifier = identifier;
 
-  console.log('[script::connectWalltakerSocket]',`Connecting Walltaker websocket to ${cableUrl}`);
+  log.info('connectWalltakerSocket', 'Connecting Walltaker websocket to', cableUrl);
   const socket = new WebSocket(cableUrl);
   appState.walltakerSocket = socket;
 
   socket.onopen = () => {
-    console.log('[script::connectWalltakerSocket]', 'Walltaker websocket opened');
+    log.info('connectWalltakerSocket', 'Walltaker websocket opened');
     socket.send(
       JSON.stringify({
         command: 'subscribe',
@@ -240,7 +248,7 @@ function connectWalltakerSocket() {
       envelope = JSON.parse(event.data);
     } catch (error) {
       console.error('[script::connectWalltakerScocket]', 'Invalid Walltaker websocket payload:', error);
-      setDebugError('walltaker_payload', error);
+      debug.setError('walltaker_payload', error);
       refreshDebugView();
       return;
     }
@@ -251,7 +259,7 @@ function connectWalltakerSocket() {
 
     if (envelope.type === 'confirm_subscription') {
       console.log('[script::connectWalltakerSocket]', 'Walltaker subscription confirmed');
-      clearDebugError('walltaker');
+      debug.clearError('walltaker');
       refreshDebugView();
       SetHidden('#rcenter-center');
       watchSetterUser(appState.lastSetBy);
@@ -286,7 +294,7 @@ function connectWalltakerSocket() {
 
   socket.onerror = (error) => {
     console.error('[script::connectWalltakerSocket]', 'Walltaker websocket error:', error);
-    setDebugError('walltaker_socket', {
+    debug.setError('walltaker_socket', {
       type: error.type || 'socket_error',
       readyState: socket.readyState,
       url: socket.url,
@@ -378,7 +386,7 @@ function ensureInitialized() {
 //start Checks for Updates when page loaded
 window.onload = function () {
   pageLoaded = true;
-  console.log('[script::window.onload]', 'Window loaded', {
+  log.info('window.onload', 'Window loaded', {
     propertiesApplied,
     initialized: appState.init,
   });
@@ -396,7 +404,7 @@ class UpdateLooper {
 
 window.wallpaperPropertyListener = {
   applyUserProperties: function (properties) {
-    console.log('[script::propertyListener]', 'loading properties', {
+    log.info('propertyListener', 'loading properties', {
       pageLoaded,
       initialized: appState.init,
       linkID: properties.linkID?.value,
@@ -691,7 +699,7 @@ function setCustomUrl(url) {
   console.log('[script::setCustomUrl]','custom url ' + settings.overrideURL);
 
   settings.showTooltips = false;
-  setEvents();
+  initEvents();
 
   ChangeSettings();
 }
@@ -1057,7 +1065,7 @@ function setNewPost(data) {
 
   setAreas(generateAreaContents(data));
 
-  setEvents();
+  initEvents();
   UpdateAppLinkState(data);
   ChangeSettings();
   watchSetterUser(data.set_by, true);
@@ -1080,8 +1088,8 @@ function generateAreaContents(data) {
     },
   });
   
-  if(settings.debug && typeof generateDebugView === 'function'){
-    variables[areaNames.cl] = generateDebugView();
+  if(settings.debug){
+    variables[areaNames.cl] = debug.generateView();
   }
 
   NewPost_ProcessSetBy(variables, data);
@@ -1264,36 +1272,6 @@ function setReactButtonsEvents() {
   });
 }
 
-function setEvents() {
-  jQuery(document).ready(function ($) {
-    setAddFavEvents();
-    setbImgEvents();
-    setbVideoEvents();
-    setReactDropdownEvents();
-    setReactButtonsEvents();
-
-    // Use event delegation for dynamically created #LinksHeader
-    updateDynEvent('#LinksHeader', 'click', function () {
-      console.log('#LinksHeader click spam prevention has triggered');
-      if (appState.isLinksHeaderClicked) {
-        return;
-      }
-      appState.isLinksHeaderClicked = true;
-
-      appState.linksCollapsed = !appState.linksCollapsed;
-      console.log(
-        `LinksHeader clicked → collapsed = ${appState.linksCollapsed}`
-      );
-      $('#LinkTree').attr('hidden', appState.linksCollapsed);
-
-      // Reset the flag after a short delay
-      setTimeout(() => {
-        appState.isLinksHeaderClicked = false;
-      }, 100); // Adjust delay as needed
-    });
-  });
-}
-
 function updateOnEvent(elementName, event, callback = () => {}) {
   $(elementName).off(event);
   $(elementName).on(event, callback);
@@ -1362,10 +1340,10 @@ function toggleAttribute(elem, attName, value) {
 }
 
 function refreshDebugView() {
-  if (!settings.debug || typeof generateDebugView !== 'function') return;
+  if (!settings.debug) return;
 
   const contents = getAreaContents();
-  contents[areaNames.cl] = generateDebugView();
+  contents[areaNames.cl] = debug.generateView();
   setAreas(contents);
 }
 
@@ -1421,7 +1399,7 @@ async function e6_Update() {
     );
     if (e6Data?.posts?.[0]) {
       setE6Info(e6Data.posts[0]);
-      clearDebugError('e6');
+      debug.clearError('e6');
       refreshDebugView();
     } else {
       console.log('[script::e6_Update]', 'No e6 data found, disabling UI...');
@@ -1431,7 +1409,7 @@ async function e6_Update() {
     }
   } catch (error) {
     console.error('[script::e6_Update]', 'Error updating e6 data:', error);
-    setDebugError('e6', error);
+    debug.setError('e6', error);
     refreshDebugView();
     //disavle button
     $('#addFav').attr('disabled', true);
