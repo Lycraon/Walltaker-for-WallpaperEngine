@@ -682,13 +682,42 @@ function SetReactionpacks(packs) {
 function setCustomUrl(url) {
   disconnectWalltakerSocket();
   appState.lastUrl = url;
-  styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
+  void setOverrideMedia(url);
   console.log('[script::setCustomUrl]','custom url ' + settings.overrideURL);
 
   settings.showTooltips = false;
   initEvents();
 
   styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
+}
+
+async function setOverrideMedia(url) {
+  if (!url?.trim()) {
+    clearBackground();
+    return;
+  }
+
+  appState.style.bOpacity = settings.background_opacity;
+  appState.currentMediaKey = getMediaKey(url);
+  appState.currentMediaUrl = url;
+  appState.currentMd5 = getMd5(url);
+  appState.currentMediaType = await getMediaType(url);
+  appState.currentMediaFileType = getMediaFileType(url);
+
+  if (appState.currentMediaType === 'video') {
+    updateMedia('#bVid', url, '#bImg', true);
+  } else {
+    preloadImage(url);
+    updateMedia('#bImg', url, '#bVid', true);
+  }
+
+  styleSettings.changeSettings(
+    settings,
+    appState.style,
+    appState.currentMediaUrl,
+    appState.lastUrl
+  );
+  refreshDebugInfo();
 }
 
 //changes Settings mostly CSS stuff
@@ -709,7 +738,7 @@ function clearBackground() {
   refreshDebugInfo();
 }
 
-async function UpdatePostUrl(url) {
+async function UpdatePostUrl(url, force = false) {
   if (!url?.trim()) {
     console.log('[script::UpdatePostUrl]', 'URL is empty or null, clearing background.');
     clearBackground();
@@ -717,18 +746,18 @@ async function UpdatePostUrl(url) {
   }
 
   const mediaKey = getMediaKey(url);
-  if (mediaKey === appState.currentMediaKey) return;
+  if (!force && mediaKey === appState.currentMediaKey) return;
 
   appState.style.bOpacity = settings.background_opacity;
 
   const mediaType = await getMediaType(url);
   if (mediaType === 'video') {
     //Handle video
-    updateMedia('#bVid', url, '#bImg');
+    updateMedia('#bVid', url, '#bImg', force);
   } else {
     //Handle image
     preloadImage(url);
-    updateMedia('#bImg', url, '#bVid');
+    updateMedia('#bImg', url, '#bVid', force);
   }
 
   appState.currentMediaKey = mediaKey;
@@ -753,7 +782,11 @@ function preloadImage(url) {
   document.body.appendChild(img);
 }
 
-function updateMedia(visibleSelector, url, hiddenSelector) {
+function updateMedia(visibleSelector, url, hiddenSelector, force = false) {
+  const element = document.querySelector(visibleSelector);
+  if (force && element) {
+    element.removeAttribute('src');
+  }
   $(visibleSelector).attr('src', url);
   DomUtils.setVisible(visibleSelector);
 
@@ -945,10 +978,10 @@ function NewPost_ProcessE6(variables) {
 
 function hasPostChanged(data) {
   return (
-    appState.lastUrl != data.post_url_backup ||
-    (data.set_by || null) != (appState.lastSetBy || null) ||
-    data.response_text != appState.lastResponseText ||
-    data.response_type != appState.lastResponseType
+    appState.lastUrl !== data.post_url_backup ||
+    (data.set_by || null) !== (appState.lastSetBy || null) ||
+    data.response_text !== appState.lastResponseText ||
+    data.response_type !== appState.lastResponseType
   );
 }
 
@@ -966,8 +999,6 @@ function setNewPost(data) {
     console.warn('[script::setNewPost]','called with null data, skipping update.');
     return;
   }
-  appState.lastLinkData = data;
-
   var isSamePost = !hasPostChanged(data) && appState.overrideUpdate != true;
   if (isSamePost) {
     console.log('[script::setNewPost]','No changes detected, skipping update.');
@@ -975,11 +1006,15 @@ function setNewPost(data) {
   }
 
   //set in case override was ture
+  appState.lastLinkData = data;
+  const forceMediaReload =
+    appState.lastUrl !== data.post_url_backup &&
+    appState.overrideUpdate != true;
   appState.overrideUpdate = false;
   appState.e6.overrideUpdate = true;
 
   console.log('[script::setNewPost]','Updating link data!', data.post_url_backup);
-  void UpdatePostUrl(data.post_url_backup);
+  void UpdatePostUrl(data.post_url_backup, forceMediaReload);
 
   setAreas(generateAreaContents(data));
 
@@ -1047,9 +1082,15 @@ function setAreas(areaContents) {
 function setArea(area,content) {
   if(content == null){
     $('#' + area).html('');
+    $('#r' + area).css('z-index', '');
     return;
   }
   $('#' + area).html(content);
+  const parentArea = $('#r' + area);
+  parentArea.css(
+    'z-index',
+    content.includes('id="reactDrop"') ? '4000' : ''
+  );
 }
 
 function GetReactionButton(id, emoji, ttId, tooltip) {

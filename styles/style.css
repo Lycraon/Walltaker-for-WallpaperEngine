@@ -28,7 +28,7 @@ body {
 
 #reactDrop {
   position: relative;
-  z-index: 2000;
+  z-index: 3000;
   overflow: visible;
   width: var(--default_width);
 }
@@ -185,6 +185,10 @@ body {
 
 .area:not(:empty) {
   background-color: rgba(100, 100, 100, 0.4);
+}
+
+.area:has(#reactDrop) {
+  z-index: 4000;
 }
 
 .content {

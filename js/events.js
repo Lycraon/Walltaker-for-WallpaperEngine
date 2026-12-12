@@ -17,7 +17,9 @@ export class Events {
     jQuery(document).ready(() => {
       this.dependencies.forEach((setup) => setup());
 
-      $(document).on("click", "#LinksHeader", () => {
+      $(document).off("click", "#LinksHeader");
+      $(document).on("click", "#LinksHeader", (event) => {
+        event.preventDefault();
         appState.linksCollapsed = !appState.linksCollapsed;
         log.info("LinksHeader", "clicked", {
           collapsed: appState.linksCollapsed,

@@ -52,11 +52,6 @@ export default class StyleSettings {
   }
 
   setBackgroundMedia(settings, mediaUrl = '', lastUrl = '') {
-    this.setCssProperty(
-      '#bImg',
-      'content',
-      `url(${mediaUrl || lastUrl || ''})`
-    );
     this.setCssProperty('#bImg', 'background-repeat', 'no-repeat');
     this.setCssProperty('#bImg', 'object-fit', `${settings.objfit} !important`);
     this.setCssProperty('#bImg', 'position', 'absolute');
