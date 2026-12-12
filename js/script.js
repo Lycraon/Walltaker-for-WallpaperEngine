@@ -9,6 +9,10 @@ import { Debug } from "./debug.js";
 import { Logger } from "./logger.js";
 import { Events } from "./events.js";
 import { E6Api_, WalltakerApi_ } from "./api.js";
+import {
+  getRGBColor,
+} from "./utils.js";
+import { getMediaKey, getMd5 } from "./media.js";
 
 const log = new Logger("script");
 const debug = new Debug();
@@ -42,7 +46,6 @@ const WalltakerApi = new WalltakerApi_(appInfo);
 
 function refreshDebugInfo() {
   const baseUrl = WalltakerApi_.NormalizeServerUrl(settings.serverURL);
-  //const mediaProxyUrl = getMediaProxyUrl();
   const linkID = settings.linkID?.trim();
 
   debug.set('app', {
@@ -717,13 +720,13 @@ function ChangeSettings() {
 			font-size: ${settings.fontSize};
 		}
 		body {
-			background-color: ${GetRGBColor(color)} !important;
+			background-color: ${getRGBColor(color)} !important;
 		}
 		.area {
 			max-width: ${settings.maxAreaWidth};
 		}
 		.text {
-			color: ${GetRGBColor(settings.textColor)};
+			color: ${getRGBColor(settings.textColor)};
 		}
 		#canvas {
 			width: ${settings.zoom_w}% !important;
@@ -772,25 +775,6 @@ function SetVideoSettings(bVid) {
 }
 
 //takes WallpaperEngine color string and converts it into (usable) rgb/rgba format
-function GetRGBColor(customColor) {
-  //split string into values
-  let temp = customColor.split(' ');
-  let rgb = temp.slice(0, 3);
-
-  //cap rgb values at 255
-  rgb = rgb.map(function _cap(c) {
-    return Math.ceil(c * 255);
-  });
-
-  let customColorAsCSS = '';
-
-  //length is 3 for rgb values
-  if (temp.length > 3) customColorAsCSS = 'rgba(' + rgb + ',' + temp[3] + ')';
-  else customColorAsCSS = 'rgb(' + rgb + ')';
-
-  return customColorAsCSS;
-}
-
 function clearCurrentPostAppStater() {
   appState.currentMediaKey = null;
   appState.currentMediaUrl = '';
@@ -805,34 +789,6 @@ function clearBackground() {
   refreshDebugInfo();
 }
 
-function GetMediaKey(url) {
-  const md5 = GetMd5(url);
-  if (md5) return `md5:${md5}`;
-  return `url:${url}`;
-}
-
-function getMediaProxyUrl() {
-  return WalltakerApi_.NormalizeServerUrl(
-    settings.mediaProxyURL?.trim() || settings.serverURL
-  );
-}
-
-function isMediaProxyUrl(parsedUrl) {
-  try {
-    const proxyUrl = new URL(getMediaProxyUrl());
-    return (
-      parsedUrl.origin === proxyUrl.origin ||
-      parsedUrl.pathname.includes('/e621-media')
-    );
-  } catch (error) {
-    log.warn('GetMd5', 'Invalid media proxy URL', {
-      mediaProxyURL: settings.mediaProxyURL,
-      error: error.message,
-    });
-    return false;
-  }
-}
-
 function UpdatePostUrl(url) {
   if (!url?.trim()) {
     console.log('[script::UpdatePostUrl]', 'URL is empty or null, clearing background.');
@@ -840,7 +796,7 @@ function UpdatePostUrl(url) {
     return;
   }
 
-  const mediaKey = GetMediaKey(url);
+  const mediaKey = getMediaKey(url);
   if (mediaKey === appState.currentMediaKey) return;
 
   appState.bOpacity = settings.background_opacity;
@@ -858,7 +814,7 @@ function UpdatePostUrl(url) {
 
   appState.currentMediaKey = mediaKey;
   appState.currentMediaUrl = url;
-  appState.currentMd5 = GetMd5(url);
+  appState.currentMd5 = getMd5(url);
   refreshDebugInfo();
 }
 
@@ -1362,9 +1318,7 @@ function toggleAttribute(elem, attName, value) {
 function refreshDebugView() {
   if (!settings.debug) return;
 
-  const contents = getAreaContents();
-  contents[areaNames.cl] = debug.generateView();
-  setAreas(contents);
+  setArea(areaNames.cl, debug.generateView());
 }
 
 function isE6Enabled() {
@@ -1391,7 +1345,7 @@ async function e6_Update() {
 
   
   console.log('[script::e6_Update]', 'getting md5 of last url ' + appState.lastUrl);
-  const md5 = GetMd5(appState.lastUrl);
+  const md5 = getMd5(appState.lastUrl);
   console.log(`[script::e6_Update] MD5 of last URL: ${md5}`);
   appState.currentMd5 = md5;
   refreshDebugInfo();
@@ -1567,66 +1521,6 @@ function processSetterLinkInfos(userData) {
 
     //$("#messageIcon").attr("hidden", false);
     $('#messageIcon').removeClass('transparent');
-  }
-}
-
-function GetMd5(url) {
-  if (!url?.trim()) return null;
-
-  try {
-    const parsed = new URL(url);
-    if (isMediaProxyUrl(parsed)) {
-      return getMd5FromProxy(url);
-    }
-
-    const filename = parsed.pathname.split('/').pop();
-    const filenameMatch = /^([a-f0-9]{32})(?:\.[a-z0-9]+)?$/i.exec(filename || '');
-    return filenameMatch?.[1]?.toLowerCase() || null;
-  } catch (error) {
-    log.warn('GetMd5', 'Could not parse media URL', {
-      url,
-      error: error.message,
-    });
-    return null;
-  }
-}
-
-function getMd5FromProxy(url) {
-  const parsed = new URL(url);
-  const token = parsed.searchParams.get('token');
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const encodedMetadata = decodeURIComponent(token).split('--')[0];
-    const metadataBase64 = encodedMetadata
-      .replaceAll('-', '+')
-      .replaceAll('_', '/');
-    const paddedMetadata = metadataBase64.padEnd(
-      Math.ceil(metadataBase64.length / 4) * 4,
-      '='
-    );
-    const metadata = JSON.parse(atob(paddedMetadata));
-    const nestedMessage = metadata?._rails?.message;
-    if (!nestedMessage) return null;
-
-    const nestedBase64 = nestedMessage
-      .replaceAll('-', '+')
-      .replaceAll('_', '/');
-    const paddedNested = nestedBase64.padEnd(
-      Math.ceil(nestedBase64.length / 4) * 4,
-      '='
-    );
-    const nestedUrl = atob(paddedNested);
-    const md5Match = /([a-f0-9]{32})(?:\.[a-z0-9]+)?/i.exec(nestedUrl);
-    return md5Match?.[1]?.toLowerCase() || null;
-  } catch (error) {
-    log.warn('GetMd5', 'Could not decode media proxy token', {
-      url,
-      error: error.message,
-    });
-    return null;
   }
 }
 
