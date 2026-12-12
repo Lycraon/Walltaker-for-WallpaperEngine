@@ -8,24 +8,24 @@ import { appState } from "./appState.js";
 import { Debug } from "./debug.js";
 import { Logger } from "./logger.js";
 import { Events } from "./events.js";
-import { E6Api } from "./e6.js";
+import * as E6 from "./e6.js";
 import { WalltakerApi } from "./api.js";
-import {
-  getRGBColor,
-} from "./utils.js";
 import { getMediaKey, getMd5 } from "./media.js";
+import StyleSettings from "./styleSettings.js";
+import * as DomUtils from "./domUtils.js";
 
 const log = new Logger("script");
 const debug = new Debug();
+const styleSettings = new StyleSettings();
 
 function initEvents() {
-  new Events({
-    setAddFavEvents,
-    setbImgEvents,
-    setbVideoEvents,
-    setReactDropdownEvents,
-    setReactButtonsEvents,
-  }).init();
+  new Events()
+    .register('addFavorite', setAddFavEvents)
+    .register('video', setbImgEvents)
+    .register('videoControls', setbVideoEvents)
+    .register('reactionDropdown', setReactDropdownEvents)
+    .register('reactionButtons', setReactButtonsEvents)
+    .init();
 }
 
 function addStylesheet(path) {
@@ -42,7 +42,7 @@ function addStylesheet(path) {
 
 addStylesheet('styles/debug.css');
 
-const e6Api = new E6Api(appInfo);
+const e6Api = new E6.E6Api(appInfo);
 const walltakerApi = new WalltakerApi(appInfo);
 
 function refreshDebugInfo() {
@@ -69,9 +69,9 @@ function refreshDebugInfo() {
   });
   debug.set('e6', {
     user: settings.e6_user?.trim() || null,
-    connected: appState.e6States.connectionSuccess,
+    connected: appState.e6.connectionSuccess,
     md5: appState.currentMd5,
-    favorited: appState.e6States.isFavorited,
+    favorited: appState.e6.isFavorited,
   });
   refreshDebugView();
 }
@@ -83,15 +83,15 @@ function getWalltakerClientName() {
 }
 
 function clearWalltakerReconnect() {
-  if (appState.walltakerSocketReconnect) {
-    clearTimeout(appState.walltakerSocketReconnect);
-    appState.walltakerSocketReconnect = null;
+  if (appState.walltakerSocket.reconnect) {
+    clearTimeout(appState.walltakerSocket.reconnect);
+    appState.walltakerSocket.reconnect = null;
   }
 }
 
 function showWalltakerError(message) {
   $('#centerMessage').html(message);
-  SetVisible('#rcenter-center');
+  DomUtils.setVisible('#rcenter-center');
   debug.setError('walltaker', message);
   refreshDebugView();
   refreshDebugInfo();
@@ -99,33 +99,33 @@ function showWalltakerError(message) {
 
 function disconnectWalltakerSocket() {
   clearWalltakerReconnect();
-  appState.walltakerSocketIntent = null;
-  appState.walltakerSubscriptionIdentifier = null;
-  appState.walltakerWatchedUser = null;
+  appState.walltakerSocket.intent = null;
+  appState.walltakerSocket.subscriptionIdentifier = null;
+  appState.walltakerSocket.watchedUser = null;
 
-  if (appState.walltakerSocket) {
-    appState.walltakerSocket.onopen = null;
-    appState.walltakerSocket.onmessage = null;
-    appState.walltakerSocket.onerror = null;
-    appState.walltakerSocket.onclose = null;
-    appState.walltakerSocket.close();
-    appState.walltakerSocket = null;
+  if (appState.walltakerSocket.socket) {
+    appState.walltakerSocket.socket.onopen = null;
+    appState.walltakerSocket.socket.onmessage = null;
+    appState.walltakerSocket.socket.onerror = null;
+    appState.walltakerSocket.socket.onclose = null;
+    appState.walltakerSocket.socket.close();
+    appState.walltakerSocket.socket = null;
   }
 }
 
 function performWalltakerAction(action, data = {}) {
   if (
-    !appState.walltakerSocket ||
-    appState.walltakerSocket.readyState !== WebSocket.OPEN ||
-    !appState.walltakerSubscriptionIdentifier
+    !appState.walltakerSocket.socket ||
+    appState.walltakerSocket.socket.readyState !== WebSocket.OPEN ||
+    !appState.walltakerSocket.subscriptionIdentifier
   ) {
     return false;
   }
 
-  appState.walltakerSocket.send(
+  appState.walltakerSocket.socket.send(
     JSON.stringify({
       command: 'message',
-      identifier: appState.walltakerSubscriptionIdentifier,
+      identifier: appState.walltakerSocket.subscriptionIdentifier,
       data: JSON.stringify({
         action,
         ...data,
@@ -159,9 +159,9 @@ function watchSetterUser(username, force = false) {
 
   if (
     !force &&
-    appState.walltakerWatchedUser &&
-    appState.walltakerWatchedUser.username === watchIntent.username &&
-    appState.walltakerWatchedUser.api_key === watchIntent.api_key
+    appState.walltakerSocket.watchedUser &&
+    appState.walltakerSocket.watchedUser.username === watchIntent.username &&
+    appState.walltakerSocket.watchedUser.api_key === watchIntent.api_key
   ) {
     return;
   }
@@ -170,7 +170,7 @@ function watchSetterUser(username, force = false) {
     return;
   }
 
-  appState.walltakerWatchedUser = watchIntent;
+  appState.walltakerSocket.watchedUser = watchIntent;
 }
 
 function handleWalltakerUserMessage(data) {
@@ -191,11 +191,11 @@ function scheduleWalltakerReconnect(intent) {
     return;
   }
 
-  appState.walltakerSocketReconnect = setTimeout(() => {
-    if (JSON.stringify(appState.walltakerSocketIntent) === JSON.stringify(intent)) {
+  appState.walltakerSocket.reconnect = setTimeout(() => {
+    if (JSON.stringify(appState.walltakerSocket.intent) === JSON.stringify(intent)) {
       connectWalltakerSocket();
     }
-  }, appState.walltakerSocketReconnectDelay);
+  }, appState.walltakerSocket.reconnectDelay);
 }
 
 function connectWalltakerSocket() {
@@ -218,13 +218,13 @@ function connectWalltakerSocket() {
   walltakerApi.SetServerUrl(serverURL);
 
   const intent = { linkID, serverURL };
-  appState.walltakerSocketIntent = intent;
+  appState.walltakerSocket.intent = intent;
   clearWalltakerReconnect();
 
-  if (appState.walltakerSocket) {
-    appState.walltakerSocket.onclose = null;
-    appState.walltakerSocket.close();
-    appState.walltakerSocket = null;
+  if (appState.walltakerSocket.socket) {
+    appState.walltakerSocket.socket.onclose = null;
+    appState.walltakerSocket.socket.close();
+    appState.walltakerSocket.socket = null;
   }
 
   const cableUrl = WalltakerApi.GetCableUrl(serverURL);
@@ -233,11 +233,11 @@ function connectWalltakerSocket() {
     link_id: linkID,
     client: getWalltakerClientName(),
   });
-  appState.walltakerSubscriptionIdentifier = identifier;
+  appState.walltakerSocket.subscriptionIdentifier = identifier;
 
   log.info('connectWalltakerSocket', 'Connecting Walltaker websocket to', cableUrl);
   const socket = new WebSocket(cableUrl);
-  appState.walltakerSocket = socket;
+  appState.walltakerSocket.socket = socket;
 
   socket.onopen = () => {
     log.info('connectWalltakerSocket', 'Walltaker websocket opened');
@@ -268,7 +268,7 @@ function connectWalltakerSocket() {
       console.log('[script::connectWalltakerSocket]', 'Walltaker subscription confirmed');
       debug.clearError('walltaker');
       refreshDebugView();
-      SetHidden('#rcenter-center');
+      DomUtils.setHidden('#rcenter-center');
       watchSetterUser(appState.lastSetBy);
       return;
     }
@@ -295,7 +295,7 @@ function connectWalltakerSocket() {
       return;
     }
 
-    SetHidden('#rcenter-center');
+    DomUtils.setHidden('#rcenter-center');
     setNewPost(data);
   };
 
@@ -311,8 +311,8 @@ function connectWalltakerSocket() {
 
   socket.onclose = () => {
     console.log('[script::connectWalltakerSocket]', 'Walltaker websocket closed');
-    if (appState.walltakerSocket === socket) {
-      appState.walltakerSocket = null;
+    if (appState.walltakerSocket.socket === socket) {
+      appState.walltakerSocket.socket = null;
       scheduleWalltakerReconnect(intent);
     }
   };
@@ -453,7 +453,7 @@ window.wallpaperPropertyListener = {
     ProcessProperty(properties, 'api_key', (value) => {
       if (SetApiKey(properties.api_key.value)) {
         reloadCanvas = true;
-        appState.walltakerWatchedUser = null;
+        appState.walltakerSocket.watchedUser = null;
         watchSetterUser(appState.lastSetBy);
       }
     });
@@ -468,7 +468,7 @@ window.wallpaperPropertyListener = {
       properties,
       'backg_color',
       () => {
-        appState.reloadColors = true;
+        appState.style.reloadColors = true;
       },
       'background_color'
     );
@@ -476,7 +476,7 @@ window.wallpaperPropertyListener = {
       properties,
       'text_color',
       () => {
-        appState.reloadColors = true;
+        appState.style.reloadColors = true;
       },
       'textColor'
     );
@@ -502,7 +502,7 @@ window.wallpaperPropertyListener = {
       'setterData',
       () => {
         reloadCanvas = true;
-        appState.walltakerWatchedUser = null;
+        appState.walltakerSocket.watchedUser = null;
         watchSetterUser(appState.lastSetBy);
       },
       'showSetterData'
@@ -539,13 +539,13 @@ window.wallpaperPropertyListener = {
       'e6_name',
       () => {
         reloadCanvas = true;
-        appState.e6States.overrideUpdate = true;
+        appState.e6.overrideUpdate = true;
       },
       'e6_user'
     );
     ProcessPropertyToSetting(properties, 'e6_api', () => {
       reloadCanvas = true;
-      appState.e6States.overrideUpdate = true;
+      appState.e6.overrideUpdate = true;
     });
 
     let packs = Object.keys(reactions).sort(
@@ -585,7 +585,7 @@ window.wallpaperPropertyListener = {
 
     //-----------------------------------------------------------------------------------------------
     if (settings.overrideURL) {
-      ChangeSettings();
+      styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
       return;
     }
 
@@ -594,11 +594,11 @@ window.wallpaperPropertyListener = {
       if (appState.lastLinkData) setNewPost(appState.lastLinkData);
       else ensureInitialized();
     } else {
-      ChangeSettings();
+      styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
     }
 
-    if (appState.reloadColors) {
-      ChangeSettings();
+    if (appState.style.reloadColors) {
+      styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
     }
 
     if (realoadSetter) watchSetterUser(appState.lastSetBy);
@@ -702,79 +702,16 @@ function SetReactionpacks(packs) {
 function setCustomUrl(url) {
   disconnectWalltakerSocket();
   appState.lastUrl = url;
-  ChangeSettings();
+  styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
   console.log('[script::setCustomUrl]','custom url ' + settings.overrideURL);
 
   settings.showTooltips = false;
   initEvents();
 
-  ChangeSettings();
+  styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
 }
 
 //changes Settings mostly CSS stuff
-function ChangeSettings() {
-  appState.reloadColors = false;
-
-  const color = settings.background_color + ' ' + appState.bOpacity;
-  const css = `
-		* {
-			font-size: ${settings.fontSize};
-		}
-		body {
-			background-color: ${getRGBColor(color)} !important;
-		}
-		.area {
-			max-width: ${settings.maxAreaWidth};
-		}
-		.text {
-			color: ${getRGBColor(settings.textColor)};
-		}
-		#canvas {
-			width: ${settings.zoom_w}% !important;
-			height: ${settings.zoom_h}% !important;
-			margin-top: ${settings.canv_y}% !important;
-			margin-left: ${settings.canv_x}% !important;
-		}
-		.bImg {
-			background-repeat: no-repeat;
-			object-fit: ${settings.objfit} !important;
-			position: absolute;
-			content: url(${appState.currentMediaUrl || appState.lastUrl || ''});
-		}
-	`;
-
-  //setting content of dynCSS (style element)
-  $('#dynCSS').html(css);
-
-  console.log('autoplay:' + (settings.autoplay == 'true'));
-  console.log('loop:' + (settings.loop == 'true'));
-
-  let bVid = document.getElementById('bVid');
-  SetVideoSettings(bVid);
-}
-
-function SetVideoSettings(bVid) {
-  if (!bVid) {
-    console.error('[SetVideoSettings]','element not found!');
-    return;
-  }
-
-  if (appState.videoVolume === null) {
-    const configuredVolume = Number(settings.volume);
-    appState.videoVolume = Number.isFinite(configuredVolume)
-      ? Math.min(1, Math.max(0, configuredVolume))
-      : 1;
-    appState.videoMuted = appState.videoVolume === 0;
-  }
-
-  bVid.controls = settings.videocontrols == 'full';
-  bVid.volume = appState.videoVolume;
-  bVid.muted = appState.videoMuted;
-  bVid.defaultMuted = appState.videoMuted;
-  bVid.autoplay = settings.autoplay == 'true';
-  bVid.loop = settings.loop == 'true';
-}
-
 //takes WallpaperEngine color string and converts it into (usable) rgb/rgba format
 function clearCurrentPostAppStater() {
   appState.currentMediaKey = null;
@@ -784,7 +721,7 @@ function clearCurrentPostAppStater() {
 
 function clearBackground() {
   clearCurrentPostAppStater();
-  appState.bOpacity = '0';
+  appState.style.bOpacity = '0';
   $('#bVid').attr('src', '');
   $('#bImg').attr('src', '');
   refreshDebugInfo();
@@ -800,7 +737,7 @@ function UpdatePostUrl(url) {
   const mediaKey = getMediaKey(url);
   if (mediaKey === appState.currentMediaKey) return;
 
-  appState.bOpacity = settings.background_opacity;
+  appState.style.bOpacity = settings.background_opacity;
 
   const filetype = new URL(url).pathname
     .split('.').pop().toLowerCase();
@@ -835,9 +772,9 @@ function preloadImage(url) {
 
 function updateMedia(visibleSelector, url, hiddenSelector) {
   $(visibleSelector).attr('src', url);
-  SetVisible(visibleSelector);
+  DomUtils.setVisible(visibleSelector);
 
-  SetHidden(hiddenSelector);
+  DomUtils.setHidden(hiddenSelector);
   $(hiddenSelector).attr('src', '');
 }
 
@@ -846,12 +783,12 @@ function NewPost_ProcessSetBy(variables, data) {
   if (data?.set_by) {
     console.log('[script::NewPost_ProcessSetBy]', `appState.lastSetBy => ${data.set_by}`);
     if (appState.lastSetBy !== data.set_by) {
-      appState.walltakerWatchedUser = null;
+      appState.walltakerSocket.watchedUser = null;
     }
     appState.lastSetBy = data.set_by;
   } else if (!appState.lastSetBy || appState.lastUrl != data.post_url_backup) {
     console.log('[script::NewPost_ProcessSetBy]', 'new wallpaper without setBy => anon');
-    appState.walltakerWatchedUser = null;
+    appState.walltakerSocket.watchedUser = null;
     appState.lastSetBy = null;
   }
 
@@ -1035,7 +972,7 @@ function setNewPost(data) {
 
   //set in case override was ture
   appState.overrideUpdate = false;
-  appState.e6States.overrideUpdate = true;
+  appState.e6.overrideUpdate = true;
 
   console.log('[script::setNewPost]','Updating link data!', data.post_url_backup);
   UpdatePostUrl(data.post_url_backup);
@@ -1044,7 +981,7 @@ function setNewPost(data) {
 
   initEvents();
   UpdateAppLinkState(data);
-  ChangeSettings();
+  styleSettings.changeSettings(settings, appState.style, appState.currentMediaUrl, appState.lastUrl);
   watchSetterUser(data.set_by, true);
   void e6_Update();
 }
@@ -1121,13 +1058,13 @@ function GetReactionButton(id, emoji, ttId, tooltip) {
 }
 
 function setAddFavEvents() {
-  updateClickEvent('#addFav', async function () {
+  Events.updateClick('#addFav', async function () {
     if ($(this).is(':disabled')) return;
 
     console.log('[script::setAddFavEvents]','addFav clicked');
     $('#addFav').attr('disabled', true);
     if (settings.e6_user?.trim() > '' && settings.e6_api?.trim() > '') {
-      appState.e6States.overrideUpdate = true;
+      appState.e6.overrideUpdate = true;
       await e6Api.setPostFavourite(
         settings.e6_api,
         settings.e6_user,
@@ -1148,22 +1085,20 @@ function setbImgEvents() {
 }
 
 function setbVideoEvents() {
-  const videoElement = document.getElementById('bVid');
-
-  updateOnEvent('#bVid', 'loadeddata', function () {
+  Events.updateOn('#bVid', 'loadeddata', function () {
     console.log('[script::setbVideoEvents]','video loaded data');
-    SetVisible('#bVid');
-    SetHidden('#bImg');
+    DomUtils.setVisible('#bVid');
+    DomUtils.setHidden('#bImg');
     //if(settings["autoplay"] == "true")
     //elVid.play();
   });
 
-  updateOnEvent('#bVid', 'volumechange', function () {
-    appState.videoVolume = this.volume;
-    appState.videoMuted = this.muted;
+  Events.updateOn('#bVid', 'volumechange', function () {
+    appState.style.video.volume = this.volume;
+    appState.style.video.muted = this.muted;
   });
 
-  updateClickEvent('#bVid', function () {
+  Events.updateClick('#bVid', function () {
     console.log('[script::setbVideoEvents]','video clicked');
     if (settings.videocontrols === 'noUI')
       this.paused ? this.play() : this.pause();
@@ -1171,13 +1106,13 @@ function setbVideoEvents() {
 }
 
 function setReactDropdownEvents() {
-  updateClickEvent('#btn_reactDD', function () {
+  Events.updateClick('#btn_reactDD', function () {
     console.log('[script::setReactDropdownEvents]','reactDropDown clicked');
     if ($('#reactDD').css('visibility') === 'hidden') {
-      SetVisible('#reactDD');
+      DomUtils.setVisible('#reactDD');
       HandleDDScrollBtns();
     } else {
-      SetHidden('#reactDD');
+      DomUtils.setHidden('#reactDD');
       HideDDScrollbtns();
     }
   });
@@ -1195,7 +1130,7 @@ function setReactDropdownEvents() {
     this.addEventListener('click', () => reactDDButtonClickEvent(this));
   });
 
-  updateOnEvent('#reactDD_scroll', 'scroll', function () {
+  Events.updateOn('#reactDD_scroll', 'scroll', function () {
     HandleDDScrollBtns();
   });
 
@@ -1216,7 +1151,7 @@ function reactDDButtonClickEvent(element) {
   console.log('[script::reactDDButtonClickEvent]','reactDD_litxt clicked');
 
   $('#btn_reactDD_value').html(element.innerHTML);
-  SetHidden('#reactDD');
+  DomUtils.setHidden('#reactDD');
   HideDDScrollbtns();
 }
 
@@ -1245,37 +1180,10 @@ function setReactButtonsEvents() {
   }
 
   reactButttons.forEach((btn) => {
-    updateClickEvent('#' + btn.id, () => postReaction(btn.reactID));
+    Events.updateClick('#' + btn.id, () => postReaction(btn.reactID));
   });
 }
 
-function updateOnEvent(elementName, event, callback = () => {}) {
-  $(elementName).off(event);
-  $(elementName).on(event, callback);
-}
-
-function updateClickEvent(elementName, callback = () => {}) {
-  updateOnEvent(elementName, 'click', callback);
-}
-
-function updateDynEvent(elementName, event, callback = () => {}) {
-  $(document).off(event, elementName);
-  $(document).on(event, elementName, callback);
-}
-
-function SetVisibility(jqItemName, state) {
-  $(jqItemName).css('visibility', state);
-}
-
-function SetVisible(jqItemName) {
-  SetVisibility(jqItemName, 'visible');
-}
-function SetHidden(jqItemName) {
-  SetVisibility(jqItemName, 'hidden');
-}
-function SetCollapsed(jqItemName) {
-  SetVisibility(jqItemName, 'collapse');
-}
 
 function HandleTooltip(jqItemName, jqToolTipName) {
   if (!settings.showTooltips) {
@@ -1283,18 +1191,18 @@ function HandleTooltip(jqItemName, jqToolTipName) {
   }
   $(jqItemName).off('mouseenter');
   $(jqItemName).mouseenter(function () {
-    SetVisible(jqToolTipName);
+    DomUtils.setVisible(jqToolTipName);
   });
 
   $(jqItemName).off('mouseleave');
   $(jqItemName).mouseleave(function () {
-    SetCollapsed(jqToolTipName);
+    DomUtils.setCollapsed(jqToolTipName);
   });
 }
 
 function HideDDScrollbtns() {
-  SetHidden('#reactDD_scrollBtn_up');
-  SetHidden('#reactDD_scrollBtn_down');
+  DomUtils.setHidden('#reactDD_scrollBtn_up');
+  DomUtils.setHidden('#reactDD_scrollBtn_down');
 }
 
 function HandleDDScrollBtns() {
@@ -1303,42 +1211,17 @@ function HandleDDScrollBtns() {
   const scrollBottom =
     scrollContainer.scrollHeight - scrollTop - scrollContainer.clientHeight;
 
-  SetVisibility('#reactDD_scrollBtn_up', scrollTop == 0 ? 'hidden' : 'visible');
-  SetVisibility(
+  DomUtils.setVisibility('#reactDD_scrollBtn_up', scrollTop == 0 ? 'hidden' : 'visible');
+  DomUtils.setVisibility(
     '#reactDD_scrollBtn_down',
     scrollBottom < 1 ? 'hidden' : 'visible'
   );
-}
-
-function toggleAttribute(elem, attName, value) {
-  elem.hasAttribute(attName)
-    ? elem.removeAttribute(attName)
-    : elem.setAttribute(attName, value);
 }
 
 function refreshDebugView() {
   if (!settings.debug) return;
 
   setArea(areaNames.cl, debug.generateView());
-}
-
-function isE6Enabled() {
-  return (
-    settings.e6_Pos &&
-    settings.e6_Pos !== areaNames.na &&
-    settings.e6_user &&
-    settings.e6_api
-  );
-}
-
-function hase6PostChanged(md5) {
-  return (
-    !appState.e6States.lastMd5 ||
-    appState.e6States.lastMd5 != md5 ||
-    appState.e6States.lastUser != settings.e6_user ||
-    appState.e6States.lastApiKey != settings.e6_api ||
-    appState.e6States.overrideUpdate == true
-  );
 }
 
 async function e6_Update() {
@@ -1353,17 +1236,17 @@ async function e6_Update() {
   refreshDebugView();
 
   // Early return if e6 is disabled
-  if (!isE6Enabled()) {
+  if (!appState.e6.isEnabled(settings, areaNames)) {
     console.log('[script::e6_Update]', 'e6 is disabled, skipping update...');
     return;
   }
 
-  if (!hase6PostChanged(md5)) {
+  if (!appState.e6.hasPostChanged(settings, md5)) {
     console.log('[script::e6_Update]', 'e6 post has not changed, skipping update...');
     return;
   }
   //TODO: check if last and current md5 are the same
-  appState.e6States.overrideUpdate = false;
+  appState.e6.overrideUpdate = false;
 
   console.log('[script::e6_Update]', 'updating e6 userdata for: ' + settings.e6_user);
   try {
@@ -1372,7 +1255,7 @@ async function e6_Update() {
       settings.e6_user,
       settings.e6_api
     );
-    appState.e6States.connectionSuccess = e6Data !== null;
+    appState.e6.connectionSuccess = e6Data !== null;
     const post = Array.isArray(e6Data) ? e6Data[0] : e6Data?.posts?.[0];
     if (post) {
       setE6Info(post);
@@ -1380,7 +1263,7 @@ async function e6_Update() {
       refreshDebugView();
     } else {
       console.log('[script::e6_Update]', 'No e6 data found, disabling UI...');
-      appState.e6States.isFavorited = null;
+      appState.e6.isFavorited = null;
       refreshDebugInfo();
       refreshDebugView();
       //disable button
@@ -1389,7 +1272,7 @@ async function e6_Update() {
     }
   } catch (error) {
     console.error('[script::e6_Update]', 'Error updating e6 data:', error);
-    appState.e6States.connectionSuccess = false;
+    appState.e6.connectionSuccess = false;
     debug.setError('e6', error);
     refreshDebugInfo();
     refreshDebugView();
@@ -1400,36 +1283,13 @@ async function e6_Update() {
 }
 
 function getAddFavHtml(state) {
-  const addFavIcon = `fa-regular fa-star`;
-  const isFavIcon = `fa-solid   fa-star`;
-  const loadFavIcon = `fa-solid fa-spinner fa-spin-pulse fa-spin-reverse`;
-
-  switch (state) {
-    case 'loading':
-      return `<i class="${loadFavIcon}"></i>`;
-    case 'isFav':
-      return `<i class="${isFavIcon} fav"></i>`;
-    case 'addFav':
-      return `<i class="${addFavIcon} addFav"></i>`;
-    case 'noData':
-      return `<i class="fa-solid fa-xmark"></i>`;
-    case 'disabled':
-      return `<i class="${addFavIcon} disabled"></i>`;
-    default:
-      return `<i class=""></i>`;
-  }
+  return appState.e6.getFavoriteHtml(state);
 }
 
 function setE6Info(data) {
   console.log('setting e6 info');
-  //enable button
-  appState.e6States.lastMd5 = data.files.meta.md5;
-  appState.currentMd5 = data.files.meta.md5;
-  appState.e6States.lastUser = settings.e6_user;
-  appState.e6States.lastApiKey = settings.e6_api;
-  appState.e6States.isFavorited = data.stats.is_favorited;
+  const state = appState.e6.applyPost(settings, data);
   refreshDebugInfo();
-  let state = data.stats.is_favorited ? 'isFav' : 'addFav';
 
   $('#addFav').attr('disabled', false);
   $('#addFav').html(getAddFavHtml(state));

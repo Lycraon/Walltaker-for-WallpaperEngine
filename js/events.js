@@ -4,17 +4,18 @@ import { Logger } from "./logger.js";
 const log = new Logger("events");
 
 export class Events {
-  constructor(dependencies) {
-    this.dependencies = dependencies;
+  constructor() {
+    this.dependencies = new Map();
+  }
+
+  register(name, setup) {
+    this.dependencies.set(name, setup);
+    return this;
   }
 
   init() {
     jQuery(document).ready(() => {
-      this.dependencies.setAddFavEvents();
-      this.dependencies.setbImgEvents();
-      this.dependencies.setbVideoEvents();
-      this.dependencies.setReactDropdownEvents();
-      this.dependencies.setReactButtonsEvents();
+      this.dependencies.forEach((setup) => setup());
 
       $(document).on("click", "#LinksHeader", () => {
         appState.linksCollapsed = !appState.linksCollapsed;
@@ -24,5 +25,19 @@ export class Events {
         $("#LinkTree").attr("hidden", appState.linksCollapsed);
       });
     });
+  }
+
+  static updateOn(elementName, event, callback = () => {}) {
+    $(elementName).off(event);
+    $(elementName).on(event, callback);
+  }
+
+  static updateClick(elementName, callback = () => {}) {
+    Events.updateOn(elementName, 'click', callback);
+  }
+
+  static updateDynamic(elementName, event, callback = () => {}) {
+    $(document).off(event, elementName);
+    $(document).on(event, elementName, callback);
   }
 }
