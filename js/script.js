@@ -1,28 +1,41 @@
 /*jshint esversion: 8 */
 
-function addScript(path) {
-  /*$.getScript(path)
-		.done( () => {
-			console.log('[addScript] loaded: ' + path );
-		})
-		.fail( () => {
-			console.error('[addScript] error loading ' + path);
-		});*/
+import { appInfo } from "./metadata.js";
+import { areaNames, areas } from "./areas.js";
+import { settings } from "./settings.js";
+import { packWeights, reactions, reacts } from "./reactions.js";
+import { appState } from "./appState.js";
+import { Debug, generateDebugView } from "./debug.js";
+import { E6Api_, WalltakerApi_ } from "./api.js";
 
-  const script = $(`<script type="text/javascript" src="${path}" ></script>`);
-  script.onload = () => console.log('[script] loaded: ' + path);
-  script.onerror = (e) => console.error('[script] error loading ' + path);
-  script.insertBefore($('#apiScript'));
+function addStylesheet(path) {
+  if (document.querySelector(`link[href="${path}"], link[href="./${path}"]`)) {
+    return;
+  }
+
+  const stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.type = 'text/css';
+  stylesheet.href = path;
+  document.head.appendChild(stylesheet);
 }
 
-addScript('js/metadata.js');
-addScript('js/areas.js');
-addScript('js/settings.js');
-addScript('js/reactions.js');
-addScript('js/appState.js');
+addStylesheet('styles/debug.css');
 
 const E6Api = new E6Api_(appInfo);
 const WalltakerApi = new WalltakerApi_(appInfo);
+
+function refreshDebugInfo() {
+  if (typeof Debug === 'undefined') return;
+
+  Debug.set('app_name', appInfo.name);
+  Debug.set('app_version', appInfo.version);
+  Debug.set('base_url', WalltakerApi_.NormalizeServerUrl(settings.serverURL));
+  Debug.set('api_key_valid', WalltakerApi_.IsAPIKeyValid(settings.api_key));
+  refreshDebugView();
+}
+
+refreshDebugInfo();
 
 function getWalltakerClientName() {
   return `${appInfo.name}/${appInfo.version}`;
@@ -38,6 +51,7 @@ function clearWalltakerReconnect() {
 function showWalltakerError(message) {
   $('#centerMessage').html(message);
   SetVisible('#rcenter-center');
+  refreshDebugInfo();
 }
 
 function disconnectWalltakerSocket() {
@@ -282,16 +296,58 @@ const reactButttons = [
 function Initialization() {
   appState.init = true;
 
+  console.log('[script::Initialization]', 'Starting initialization', {
+    linkID: settings.linkID,
+    serverURL: settings.serverURL,
+    overrideURL: settings.overrideURL,
+  });
   connectWalltakerSocket();
   /*uset setInterval instead of setTimeout? */
 }
 
+let pageLoaded = false;
+let propertiesApplied = false;
+
+function initializeWhenReady() {
+  console.log('[script::initializeWhenReady]', 'Readiness check', {
+    pageLoaded,
+    propertiesApplied,
+    initialized: appState.init,
+    linkID: settings.linkID,
+  });
+  if (!propertiesApplied || appState.init) return;
+
+  if (settings.overrideURL) {
+    setCustomUrl(settings.overrideURL);
+  } else {
+    Initialization();
+  }
+}
+
+function ensureInitialized() {
+  console.log('[script::ensureInitialized]', 'Ensuring initialization', {
+    initialized: appState.init,
+    pageLoaded,
+    propertiesApplied,
+  });
+  if (appState.init) {
+    connectWalltakerSocket();
+  } else {
+    initializeWhenReady();
+  }
+}
+
 //start Checks for Updates when page loaded
 window.onload = function () {
-  if (settings.overrideURL) setCustomUrl(settings.overrideURL);
-  else if (!appState.init) Initialization();
+  pageLoaded = true;
+  console.log('[script::window.onload]', 'Window loaded', {
+    propertiesApplied,
+    initialized: appState.init,
+  });
 
-  console.log('window loaded!');
+  if (propertiesApplied) {
+    initializeWhenReady();
+  }
 };
 
 class UpdateLooper {
@@ -302,7 +358,14 @@ class UpdateLooper {
 
 window.wallpaperPropertyListener = {
   applyUserProperties: function (properties) {
-    console.log('[script::propertyListener]', 'loading properties');
+    console.log('[script::propertyListener]', 'loading properties', {
+      pageLoaded,
+      initialized: appState.init,
+      linkID: properties.linkID?.value,
+    });
+    
+    propertiesApplied = true;
+    try {
 
     let realoadSetter = false;
     let reloadCanvas = false;
@@ -313,22 +376,25 @@ window.wallpaperPropertyListener = {
       'server_url',
       () => {
         appState.lastLinkData = null;
-        connectWalltakerSocket();
+        reloadCanvas = true;
       },
-      (settingName = 'serverURL')
+      'serverURL'
     );
 
     ProcessPropertyToSetting(
       properties,
       'vid_volume',
       () => {},
-      (settingName = 'volume')
+      'volume'
     );
 
     ProcessPropertyToSetting(properties, 'linkID', (value) => {
       appState.lastUrl = '';
       appState.lastLinkData = null;
-      connectWalltakerSocket();
+      reloadCanvas = true;
+    });
+    console.log('[script::propertyListener]', 'linkID processed', {
+      linkID: settings.linkID,
     });
 
     ProcessProperty(properties, 'api_key', (value) => {
@@ -351,7 +417,7 @@ window.wallpaperPropertyListener = {
       () => {
         appState.reloadColors = true;
       },
-      (settingName = 'background_color')
+      'background_color'
     );
     ProcessPropertyToSetting(
       properties,
@@ -359,7 +425,7 @@ window.wallpaperPropertyListener = {
       () => {
         appState.reloadColors = true;
       },
-      (settingName = 'textColor')
+      'textColor'
     );
     ProcessProperty(properties, 'area_maxWidth', (value) => {
       settings.maxAreaWidth = value + 'vw';
@@ -368,7 +434,7 @@ window.wallpaperPropertyListener = {
       properties,
       'font_size',
       () => {},
-      (settingName = 'fontSize')
+      'fontSize'
     );
     ProcessPropertyToSetting(
       properties,
@@ -376,16 +442,17 @@ window.wallpaperPropertyListener = {
       () => {
         reloadCanvas = true;
       },
-      (settingName = 'textPos')
+      'textPos'
     );
     ProcessPropertyToSetting(
       properties,
       'setterData',
       () => {
+        reloadCanvas = true;
         appState.walltakerWatchedUser = null;
         watchSetterUser(appState.lastSetBy);
       },
-      (settingName = 'showSetterData')
+      'showSetterData'
     );
     ProcessPropertyToSetting(
       properties,
@@ -393,7 +460,7 @@ window.wallpaperPropertyListener = {
       () => {
         reloadCanvas = true;
       },
-      (settingName = 'listSetterLinks')
+      'listSetterLinks'
     );
     ProcessPropertyToSetting(
       properties,
@@ -401,7 +468,7 @@ window.wallpaperPropertyListener = {
       () => {
         reloadCanvas = true;
       },
-      (settingName = 'setterInfoPos')
+      'setterInfoPos'
     );
     ProcessProperty(properties, 'reaction', (value) => {
       settings.reactPos = value;
@@ -421,7 +488,7 @@ window.wallpaperPropertyListener = {
         reloadCanvas = true;
         appState.e6States.overrideUpdate = true;
       },
-      (settingName = 'e6_user')
+      'e6_user'
     );
     ProcessPropertyToSetting(properties, 'e6_api', () => {
       reloadCanvas = true;
@@ -450,6 +517,19 @@ window.wallpaperPropertyListener = {
       reloadCanvas = true;
     });
 
+    ProcessProperty(properties, 'debug', (value) => {
+      settings.debug = value === true || value === 'true';
+      reloadCanvas = true;
+    });
+
+    console.log('[script::propertyListener]', 'Properties applied', {
+      linkID: settings.linkID,
+      serverURL: settings.serverURL,
+      overrideURL: settings.overrideURL,
+    });
+    refreshDebugInfo();
+    initializeWhenReady();
+
     //-----------------------------------------------------------------------------------------------
     if (settings.overrideURL) {
       ChangeSettings();
@@ -459,14 +539,19 @@ window.wallpaperPropertyListener = {
     if (reloadCanvas) {
       appState.overrideUpdate = true;
       if (appState.lastLinkData) setNewPost(appState.lastLinkData);
-      else connectWalltakerSocket();
-    } else ChangeSettings();
+      else ensureInitialized();
+    } else {
+      ChangeSettings();
+    }
 
     if (appState.reloadColors) {
       ChangeSettings();
     }
 
     if (realoadSetter) watchSetterUser(appState.lastSetBy);
+    } catch (error) {
+      console.error('[script::propertyListener]', 'Property processing failed:', error);
+    }
   },
 };
 
@@ -513,7 +598,7 @@ function ProcessProperty(properties, propName, callback) {
  *
  * @throws {Error} - If an error occurs during the execution of the callback function.
  */
-function ProcessPropertyToSetting(
+function ProcessPropertyToSetting (
   properties,
   propName,
   callback = () => {},
@@ -678,6 +763,7 @@ function GetMediaKey(url) {
 
 function UpdatePostUrl(url) {
   if (!url?.trim()) {
+    console.log('[script::UpdatePostUrl]', 'URL is empty or null, clearing background.');
     clearBackground();
     return;
   }
@@ -837,7 +923,7 @@ function buildReactOptions(packs) {
   return (
     '<a href="#" class="reactDD_litxt"></a>' + //empty reaction
     packs
-      .flatMap((pack) => (packTexts = reactions[pack] || []))
+      .flatMap((pack) => reactions[pack] || [])
       .filter((packText) => packText.trim())
       .map((packText) => `<a href="#" class="reactDD_litxt">${packText}</a>`)
       .join('\r\n')
@@ -904,11 +990,17 @@ function setNewPost(data) {
   if (settings.overrideURL) return;
   //Check for changes if false skip code
   //this is for perfomance (local & network)
-  if (!data) return;
+  if (!data){
+    console.warn('[script::setNewPost]','called with null data, skipping update.');
+    return;
+  }
   appState.lastLinkData = data;
 
   var isSamePost = !hasPostChanged(data) && appState.overrideUpdate != true;
-  if (isSamePost) return;
+  if (isSamePost) {
+    console.log('[script::setNewPost]','No changes detected, skipping update.');
+    return;
+  }
 
   //set in case override was ture
   appState.overrideUpdate = false;
@@ -917,8 +1009,34 @@ function setNewPost(data) {
   console.log('[script::setNewPost]','Updating link data!', data.post_url_backup);
   UpdatePostUrl(data.post_url_backup);
 
+  setAreas(generateAreaContents(data));
+
+  setEvents();
+  UpdateAppLinkState(data);
+  ChangeSettings();
+  watchSetterUser(data.set_by, true);
+  _ = e6_Update();
+}
+
+function generateAreaContents(data) {
   //String variables for areas
   const variables = areas.reduce((acc, area) => ({ ...acc, [area]: '' }), {});
+
+  console.log('[script::generateAreaContents]', 'Generating areas', {
+    areaNames,
+    areas,
+    settings: {
+      textPos: settings.textPos,
+      setterInfoPos: settings.setterInfoPos,
+      reactPos: settings.reactPos,
+      responsePos: settings.responsePos,
+      e6_Pos: settings.e6_Pos,
+    },
+  });
+  
+  if(settings.debug && typeof generateDebugView === 'function'){
+    variables[areaNames.cl] = generateDebugView();
+  }
 
   NewPost_ProcessSetBy(variables, data);
   NewPost_ProcessSetterData(variables);
@@ -926,25 +1044,40 @@ function setNewPost(data) {
   NewPost_ProcessCurrentResponse(variables, data);
   NewPost_ProcessE6(variables);
 
-  //sets the html for each area with the coresponding variables
+  console.log('[script::generateAreaContents]', 'Generated area contents', variables);
+  return variables;
+}
+
+function getAreaContents() {
+  const areaContents = {};
   areas
-    .filter((area) => area != areaNames.na)
+    .filter((area) => area != areaNames.na && area != areaNames.cc)
+    .forEach((area) => {
+      areaContents[area] = $('#' + area).html();
+    });
+  return areaContents;
+}
+
+/** overwrites the html for each area with the coresponding variables */
+function setAreas(areaContents) {
+  console.log('[script::setAreas]', 'Setting area contents', areaContents);
+  areas
+    .filter((area) => area != areaNames.na) //filter out void area
     .forEach((area) => {
       if (area == areaNames.cc) {
         return;
       }
-      $('#' + area).html('');
-      if (!variables[area]) {
-        return;
-      }
-      $('#' + area).html(variables[area]);
+      setArea(area, areaContents[area]);
     });
+}
 
-  setEvents();
-  UpdateAppLinkState(data);
-  ChangeSettings();
-  watchSetterUser(data.set_by, true);
-  e6_Update();
+/** overwrites content of a signle area */
+function setArea(area,content) {
+  if(content == null){
+    $('#' + area).html('');
+    return;
+  }
+  $('#' + area).html(content);
 }
 
 function GetReactionButton(id, emoji, ttId, tooltip) {
@@ -1182,6 +1315,14 @@ function toggleAttribute(elem, attName, value) {
     : elem.setAttribute(attName, value);
 }
 
+function refreshDebugView() {
+  if (!settings.debug || typeof generateDebugView !== 'function') return;
+
+  const contents = getAreaContents();
+  contents[areaNames.cl] = generateDebugView();
+  setAreas(contents);
+}
+
 function isE6Enabled() {
   return (
     settings.e6_Pos &&
@@ -1203,15 +1344,19 @@ function hase6PostChanged(md5) {
 
 async function e6_Update() {
   console.log('[script::e6_Update]',`Updating e6 data for user: ${settings.e6_user}`);
+
+  
+  console.log('[script::e6_Update]', 'getting md5 of last url ' + appState.lastUrl);
+  const md5 = GetMd5(appState.lastUrl);
+  console.log(`[script::e6_Update] MD5 of last URL: ${md5}`);
+  if (typeof Debug !== 'undefined') Debug.set('e6_md5', { md5 });
+  refreshDebugView();
+
   // Early return if e6 is disabled
   if (!isE6Enabled()) {
     console.log('[script::e6_Update]', 'e6 is disabled, skipping update...');
     return;
   }
-
-  console.log('[script::e6_Update]', 'getting md5 of last url ' + appState.lastUrl);
-  const md5 = GetMd5(appState.lastUrl);
-  console.log(`[script::e6_Update] MD5 of last URL: ${md5}`);
 
   if (!hase6PostChanged(md5)) {
     console.log('[script::e6_Update]', 'e6 post has not changed, skipping update...');
@@ -1227,7 +1372,7 @@ async function e6_Update() {
       settings.e6_user,
       settings.e6_api
     );
-    if (e6Data && e6Data.posts && e6Data.posts[0]) {
+    if (e6Data?.posts?.[0]) {
       setE6Info(e6Data.posts[0]);
     } else {
       console.log('[script::e6_Update]', 'No e6 data found, disabling UI...');

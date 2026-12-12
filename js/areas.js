@@ -1,7 +1,7 @@
 /** @format */
 
 //all area names
-const areaNames = {
+export const areaNames = {
 	na: "none",
 	topL: "top-left",
 	topC: "top-center",
@@ -10,5 +10,7 @@ const areaNames = {
 	botC: "bottom-center",
 	botR: "bottom-right",
 	cc: "canvas",
+	cl: "center-left",
+	cr: "center-right",
 };
-const areas = Object.keys(areaNames).map((key) => areaNames[key]);
+export const areas = Object.keys(areaNames).map((key) => areaNames[key]);

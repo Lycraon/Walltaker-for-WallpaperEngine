@@ -1,5 +1,7 @@
+import { areaNames } from "./areas.js";
+
 //Default-Settings
-const settings = {
+export const settings = {
 	overrideURL: "", // Put an Url here to only show this url (must be link to picture/video (static pages on e621))
 	volume: "1",
 	serverURL: "https://www.walltaker.com",
@@ -30,4 +32,6 @@ const settings = {
 	e6_Pos: areaNames.topL,
 	e6_user: "",
 	e6_api: "",
+	debug: false,
+	dev: false,
 };

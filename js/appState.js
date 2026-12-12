@@ -1,7 +1,9 @@
 /** @format */
 
+import { settings } from "./settings.js";
+
 //Global variables
-const appState = {
+export const appState = {
 	lastUrl: "",
 	currentMediaKey: null,
 	currentMediaUrl: "",

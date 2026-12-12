@@ -249,6 +249,32 @@ button:enabled:hover {
   text-align: center;
 }
 
+#rcenter-left {
+  top: 50vh;
+  left: 10px;
+  justify-content: left;
+  border-radius: 0.45em;
+}
+
+#center-left {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+#rcenter-right {
+  top: 50vh;
+  right: 10px;
+  justify-content: right;
+  border-radius: 0.45em;
+}
+
+#center-right {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
 #rcenter-center {
   top: 50vh;
   left: 50vw;

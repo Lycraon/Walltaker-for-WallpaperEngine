@@ -357,3 +357,5 @@ class WalltakerApi_ {
 		return apiKey?.length === this.API_KEY_LENGTH;
 	}
 }
+
+export { E6Api_, WalltakerApi_ };

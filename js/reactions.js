@@ -1,10 +1,10 @@
 /** @format */
 
-const packWeights = {
+export const packWeights = {
 	custom: 100,
 };
 
-const reactions = {
+export const reactions = {
 	standard: [
 		"I like this one",
 		"I don't like this one",
@@ -55,7 +55,7 @@ const reactions = {
 	custom: [" ", " ", " ", " ", " ", " "],
 };
 
-const reacts = {
+export const reacts = {
 	"": "[]",
 	"disgust": "😓",
 	"ok": "👍",

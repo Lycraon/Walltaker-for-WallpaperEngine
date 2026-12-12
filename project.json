@@ -458,6 +458,14 @@
 				"text" : "Zoom width",
 				"type" : "slider",
 				"value" : 100
+			},
+			"debug" :
+			{
+				"index" : 1000,
+				"order" : 1000,
+				"text" : "debug mode",
+				"type" : "bool",
+				"value" : "false"
 			}
 		}
 	},

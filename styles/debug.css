@@ -1,0 +1,42 @@
+.debugView {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.debugTable,
+.debugTable *,
+.debugProperty {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.debugTable {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.debugScope,
+.debugValue {
+  vertical-align: top;
+  padding: 0;
+}
+
+.debugScope {
+  width: 30%;
+  padding-right: 0.5em;
+  font-weight: bold;
+  text-align: right;
+}
+
+.debugValue {
+  width: 70%;
+  text-align: left;
+}
+
+.debugProperty {
+  width: 100%;
+}
