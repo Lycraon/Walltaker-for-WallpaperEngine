@@ -769,7 +769,6 @@ function updateMedia(visibleSelector, url, hiddenSelector) {
       settings,
       appState.style
     );
-    video.load();
     if (settings.autoplay === 'true') {
       const playResult = video.play();
       if (playResult?.catch) {

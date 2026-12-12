@@ -1,11 +1,11 @@
 # Walltaker-for-WallpaperEngine
 
-A wallpaper for Wallpaper Engine that show a e621 post from your walltaker link as your background
+A wallpaper for Wallpaper Engine that shows an e621 post from your Walltaker link as your background.
 <br>
-You need a link-id from <https://www.walltaker.com/> for this Wallpaper to work.<br>
+You need a link-id from <https://www.walltaker.com/> for this wallpaper to work.<br>
 <br>
 
-### **Note!** When walltaker pauses the background you will be shown as offline on walltaker,<br>
+### **Note!** When Walltaker pauses the background, you will be shown as offline on Walltaker.<br>
 
 to prevent that deactivate all pause options in WE settings. (settings > performance > playback)<br>
 <br>
@@ -15,10 +15,11 @@ You have too much money, or just want to tip me a coffee:
 
 # Installation
 
-- Download SourCode.zip
+- Download SourceCode.zip
 - Put "Walltaker-for-WallpaperEngine" folder in [WallpaperEngine Path*]\projects\myprojects
 
-\_\* this is the path where your wallpaper.exe i located.
+\_\* This is the path where your Wallpaper Engine projects are located.
+usually something like:  C:\SteamLibrary\steamapps\common\wallpaper_engine\projects\myprojects
 
 # Features
 
@@ -28,7 +29,7 @@ Version 3 introduces a complete overhaul of the user interface, featuring new fa
 
 ### Custom Areas
 
-You can choos between 6 postion for some elements like:
+You can choose between 6 positions for elements such as:
 
 #### Setter Informations
 
@@ -47,8 +48,8 @@ Set quick reactions to your wallpaper and see the current reaction <br>
 
 ### Videos & Gifs
 
-Gifs have been supported from v0.0.1 <br>
-Videos are supported from v1.0.0
+GIFs are supported since v0.0.1 <br>  
+Videos are supported for common image/video formats, including WebM and MP4. since v1.0.0
 
 ### Walltaker API
 
@@ -81,6 +82,10 @@ This Option is required for the Wallpaper to work it defines the link from witch
 The Walltaker instance the wallpaper connects to.
 
 Default: `https://www.walltaker.com`
+
+### "Media Proxy URL"
+Optional settings-file override for a Walltaker media proxy.
+Leave this empty to use the configured Walltaker server URL.
 
 ### "api_key"
 
