@@ -42,7 +42,6 @@ export default class StyleSettings {
 
   setText(settings) {
     this.setCssProperty('.text', 'color', getRGBColor(settings.textColor));
-    this.setCssProperty('*', 'font-size', settings.fontSize);
   }
 
   setCanvas(settings) {
@@ -54,13 +53,13 @@ export default class StyleSettings {
 
   setBackgroundMedia(settings, mediaUrl = '', lastUrl = '') {
     this.setCssProperty(
-      '.bImg',
+      '#bImg',
       'content',
       `url(${mediaUrl || lastUrl || ''})`
     );
-    this.setCssProperty('.bImg', 'background-repeat', 'no-repeat');
-    this.setCssProperty('.bImg', 'object-fit', `${settings.objfit} !important`);
-    this.setCssProperty('.bImg', 'position', 'absolute');
+    this.setCssProperty('#bImg', 'background-repeat', 'no-repeat');
+    this.setCssProperty('#bImg', 'object-fit', `${settings.objfit} !important`);
+    this.setCssProperty('#bImg', 'position', 'absolute');
   }
 
   changeSettings(settings, styleState, mediaUrl = '', lastUrl = '') {
@@ -89,6 +88,12 @@ export default class StyleSettings {
     }
 
     video.controls = settings.videocontrols === 'full';
+    video.preload = 'auto';
+    video.playsInline = true;
+    video.style.display = 'block';
+    video.style.position = 'absolute';
+    video.style.zIndex = '2';
+    video.style.objectFit = settings.objfit;
     video.volume = styleState.video.volume;
     video.muted = styleState.video.muted;
     video.defaultMuted = styleState.video.muted;

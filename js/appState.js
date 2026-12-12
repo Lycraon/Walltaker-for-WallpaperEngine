@@ -36,6 +36,8 @@ export class AppState {
 	lastLinkData = null;
 	lastPostId = "";
 	currentMd5 = null;
+	currentMediaType = null;
+	currentMediaFileType = null;
 	overrideUpdate = false;
 	reactPacks = [];
 	linksCollapsed = true;

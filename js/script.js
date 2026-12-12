@@ -10,7 +10,7 @@ import { Logger } from "./logger.js";
 import { Events } from "./events.js";
 import * as E6 from "./e6.js";
 import { WalltakerApi } from "./api.js";
-import { getMediaKey, getMd5 } from "./media.js";
+import { getMediaKey, getMd5, getMediaType, getMediaFileType } from "./media.js";
 import StyleSettings from "./styleSettings.js";
 import * as DomUtils from "./domUtils.js";
 
@@ -46,32 +46,12 @@ const e6Api = new E6.E6Api(appInfo);
 const walltakerApi = new WalltakerApi(appInfo);
 
 function refreshDebugInfo() {
-  const baseUrl = WalltakerApi.NormalizeServerUrl(settings.serverURL);
-  const linkID = settings.linkID?.trim();
-
-  debug.set('app', {
-    name: appInfo.name,
-    version: appInfo.version,
-  });
-  debug.set('link', {
-    id: linkID || null,
-    base_url: baseUrl,
-    url: linkID ? `${baseUrl}/links/${linkID}` : null,
-    //proxy_url: mediaProxyUrl,
-  });
-  debug.set('api_key', {
-    valid: WalltakerApi.IsAPIKeyValid(settings.api_key),
-  });
-  debug.set('media', {
-    key: appState.currentMediaKey,
-    url: appState.currentMediaUrl,
-    md5: appState.currentMd5,
-  });
-  debug.set('e6', {
-    user: settings.e6_user?.trim() || null,
-    connected: appState.e6.connectionSuccess,
-    md5: appState.currentMd5,
-    favorited: appState.e6.isFavorited,
+  debug.refresh({
+    appInfo,
+    settings,
+    appState,
+    baseUrl: WalltakerApi.NormalizeServerUrl(settings.serverURL),
+    apiKeyValid: WalltakerApi.IsAPIKeyValid(settings.api_key),
   });
   refreshDebugView();
 }
@@ -717,6 +697,8 @@ function clearCurrentPostAppStater() {
   appState.currentMediaKey = null;
   appState.currentMediaUrl = '';
   appState.currentMd5 = null;
+  appState.currentMediaType = null;
+  appState.currentMediaFileType = null;
 }
 
 function clearBackground() {
@@ -727,7 +709,7 @@ function clearBackground() {
   refreshDebugInfo();
 }
 
-function UpdatePostUrl(url) {
+async function UpdatePostUrl(url) {
   if (!url?.trim()) {
     console.log('[script::UpdatePostUrl]', 'URL is empty or null, clearing background.');
     clearBackground();
@@ -739,9 +721,8 @@ function UpdatePostUrl(url) {
 
   appState.style.bOpacity = settings.background_opacity;
 
-  const filetype = new URL(url).pathname
-    .split('.').pop().toLowerCase();
-  if (['mp4', 'webm', 'ogg'].includes(filetype)) {
+  const mediaType = await getMediaType(url);
+  if (mediaType === 'video') {
     //Handle video
     updateMedia('#bVid', url, '#bImg');
   } else {
@@ -753,6 +734,8 @@ function UpdatePostUrl(url) {
   appState.currentMediaKey = mediaKey;
   appState.currentMediaUrl = url;
   appState.currentMd5 = getMd5(url);
+  appState.currentMediaType = mediaType;
+  appState.currentMediaFileType = getMediaFileType(url);
   refreshDebugInfo();
 }
 
@@ -776,6 +759,28 @@ function updateMedia(visibleSelector, url, hiddenSelector) {
 
   DomUtils.setHidden(hiddenSelector);
   $(hiddenSelector).attr('src', '');
+
+  if (visibleSelector === '#bVid') {
+    const video = document.getElementById('bVid');
+    DomUtils.setVisible('#bVid');
+    DomUtils.setHidden('#bImg');
+    styleSettings.setVideoSettings(
+      video,
+      settings,
+      appState.style
+    );
+    video.load();
+    if (settings.autoplay === 'true') {
+      const playResult = video.play();
+      if (playResult?.catch) {
+        playResult.catch((error) => {
+          log.warn('setbVideoEvents', 'Autoplay blocked', {
+            error: error.message,
+          });
+        });
+      }
+    }
+  }
 }
 
 function NewPost_ProcessSetBy(variables, data) {
@@ -975,7 +980,7 @@ function setNewPost(data) {
   appState.e6.overrideUpdate = true;
 
   console.log('[script::setNewPost]','Updating link data!', data.post_url_backup);
-  UpdatePostUrl(data.post_url_backup);
+  void UpdatePostUrl(data.post_url_backup);
 
   setAreas(generateAreaContents(data));
 
@@ -1086,16 +1091,41 @@ function setbImgEvents() {
 
 function setbVideoEvents() {
   Events.updateOn('#bVid', 'loadeddata', function () {
+    log.info("setbVideoEvents", "video loaded data", {
+      readyState: this.readyState,
+      duration: this.duration,
+    });
     console.log('[script::setbVideoEvents]','video loaded data');
     DomUtils.setVisible('#bVid');
     DomUtils.setHidden('#bImg');
-    //if(settings["autoplay"] == "true")
-    //elVid.play();
+    if (settings.autoplay === 'true') {
+      this.play().catch(() => {});
+    }
+  });
+
+  Events.updateOn('#bVid', 'canplay', function () {
+    DomUtils.setVisible('#bVid');
+    DomUtils.setHidden('#bImg');
+    if (settings.autoplay === 'true' && this.paused) {
+      this.play().catch(() => {});
+    }
   });
 
   Events.updateOn('#bVid', 'volumechange', function () {
     appState.style.video.volume = this.volume;
     appState.style.video.muted = this.muted;
+    refreshDebugInfo();
+  });
+
+  Events.updateOn('#bVid', 'play', refreshDebugInfo);
+  Events.updateOn('#bVid', 'pause', refreshDebugInfo);
+  Events.updateOn('#bVid', 'timeupdate', refreshDebugInfo);
+  Events.updateOn('#bVid', 'error', function () {
+    log.error("setbVideoEvents", "video playback error", {
+      code: this.error?.code,
+      message: this.error?.message,
+    });
+    refreshDebugInfo();
   });
 
   Events.updateClick('#bVid', function () {

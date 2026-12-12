@@ -3,6 +3,60 @@ export class Debug {
     this.scopes = new Map();
   }
 
+  refresh(context) {
+    const { appInfo, settings, appState, baseUrl, apiKeyValid } = context;
+    const linkID = settings.linkID?.trim();
+
+    this.set('app', {
+      name: appInfo.name,
+      version: appInfo.version,
+    });
+    this.set('link', {
+      id: linkID || null,
+      base_url: baseUrl,
+      url: linkID ? `${baseUrl}/links/${linkID}` : null,
+    });
+    this.set('api_key', {
+      valid: apiKeyValid,
+    });
+    this.set('media', {
+      key: appState.currentMediaKey,
+      url: appState.currentMediaUrl,
+      md5: appState.currentMd5,
+      type: appState.currentMediaType,
+      file_type: appState.currentMediaFileType,
+    });
+    this.set('e6', {
+      user: settings.e6_user?.trim() || null,
+      connected: appState.e6.connectionSuccess,
+      md5: appState.currentMd5,
+      favorited: appState.e6.isFavorited,
+    });
+
+    if (appState.currentMediaType === 'video') {
+      const video = document.getElementById('bVid');
+      this.set('video', {
+        paused: video?.paused ?? null,
+        muted: video?.muted ?? appState.style.video.muted,
+        volume: video?.volume ?? appState.style.video.volume,
+        default_volume: Number(settings.volume),
+        loop: video?.loop ?? settings.loop === 'true',
+        timestamp: video?.currentTime ?? null,
+        duration: Number.isFinite(video?.duration) ? video.duration : null,
+        ready_state: video?.readyState ?? null,
+        network_state: video?.networkState ?? null,
+        error: video?.error
+          ? {
+              code: video.error.code,
+              message: video.error.message,
+            }
+          : null,
+      });
+    } else {
+      this.set('video', null);
+    }
+  }
+
   normalizeObject(value) {
     if (Array.isArray(value)) {
       return value
