@@ -8,7 +8,8 @@ import { appState } from "./appState.js";
 import { Debug } from "./debug.js";
 import { Logger } from "./logger.js";
 import { Events } from "./events.js";
-import { E6Api_, WalltakerApi_ } from "./api.js";
+import { E6Api } from "./e6.js";
+import { WalltakerApi } from "./api.js";
 import {
   getRGBColor,
 } from "./utils.js";
@@ -41,11 +42,11 @@ function addStylesheet(path) {
 
 addStylesheet('styles/debug.css');
 
-const E6Api = new E6Api_(appInfo);
-const WalltakerApi = new WalltakerApi_(appInfo);
+const e6Api = new E6Api(appInfo);
+const walltakerApi = new WalltakerApi(appInfo);
 
 function refreshDebugInfo() {
-  const baseUrl = WalltakerApi_.NormalizeServerUrl(settings.serverURL);
+  const baseUrl = WalltakerApi.NormalizeServerUrl(settings.serverURL);
   const linkID = settings.linkID?.trim();
 
   debug.set('app', {
@@ -59,7 +60,7 @@ function refreshDebugInfo() {
     //proxy_url: mediaProxyUrl,
   });
   debug.set('api_key', {
-    valid: WalltakerApi_.IsAPIKeyValid(settings.api_key),
+    valid: WalltakerApi.IsAPIKeyValid(settings.api_key),
   });
   debug.set('media', {
     key: appState.currentMediaKey,
@@ -212,9 +213,9 @@ function connectWalltakerSocket() {
     return;
   }
 
-  const serverURL = WalltakerApi_.NormalizeServerUrl(settings.serverURL);
+  const serverURL = WalltakerApi.NormalizeServerUrl(settings.serverURL);
   settings.serverURL = serverURL;
-  WalltakerApi.SetServerUrl(serverURL);
+  walltakerApi.SetServerUrl(serverURL);
 
   const intent = { linkID, serverURL };
   appState.walltakerSocketIntent = intent;
@@ -226,7 +227,7 @@ function connectWalltakerSocket() {
     appState.walltakerSocket = null;
   }
 
-  const cableUrl = WalltakerApi_.GetCableUrl(serverURL);
+  const cableUrl = WalltakerApi.GetCableUrl(serverURL);
   const identifier = JSON.stringify({
     channel: 'LinkChannel',
     link_id: linkID,
@@ -882,7 +883,7 @@ function NewPost_ProcessReactionButtons(variables) {
   if (!settings.reactPos || settings.reactPos == areaNames.na) {
     return;
   }
-  if (!WalltakerApi_.IsAPIKeyValid(settings.api_key)) {
+  if (!WalltakerApi.IsAPIKeyValid(settings.api_key)) {
     return;
   }
 
@@ -1127,7 +1128,7 @@ function setAddFavEvents() {
     $('#addFav').attr('disabled', true);
     if (settings.e6_user?.trim() > '' && settings.e6_api?.trim() > '') {
       appState.e6States.overrideUpdate = true;
-      await E6Api.SetPostFavourite(
+      await e6Api.setPostFavourite(
         settings.e6_api,
         settings.e6_user,
         appState.lastPostId
@@ -1239,7 +1240,7 @@ function setReactButtonsEvents() {
   if (!settings.reactPos || settings.reactPos == areaNames.na) {
     return;
   }
-  if (!WalltakerApi_.IsAPIKeyValid(settings.api_key)) {
+  if (!WalltakerApi.IsAPIKeyValid(settings.api_key)) {
     return;
   }
 
@@ -1366,7 +1367,7 @@ async function e6_Update() {
 
   console.log('[script::e6_Update]', 'updating e6 userdata for: ' + settings.e6_user);
   try {
-    const e6Data = await E6Api.GetPostInfo(
+    const e6Data = await e6Api.getPostInfo(
       md5,
       settings.e6_user,
       settings.e6_api
@@ -1528,7 +1529,7 @@ function processSetterLinkInfos(userData) {
 function postReaction(reactType) {
   const txt =
     appState.reactPacks.length > 0 ? $('#btn_reactDD_value').html() : '';
-  WalltakerApi.PostReaction(
+  void walltakerApi.PostReaction(
     settings.linkID,
     reactType,
     txt,
