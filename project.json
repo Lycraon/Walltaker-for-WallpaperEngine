@@ -14,14 +14,6 @@
 				"type" : "textinput",
 				"value" : ""
 			},
-			"server_url" : 
-			{
-				"index" : 2,
-				"order" : 102,
-				"text" : "Walltaker server URL",
-				"type" : "textinput",
-				"value" : "https://www.walltaker.com"
-			},
 			"area_maxWidth" : 
 			{
 				"fraction" : true,
@@ -84,6 +76,14 @@
 				"text" : "Custom Reactions",
 				"type" : "bool",
 				"value" : true
+			},
+			"debug" : 
+			{
+				"index" : 34,
+				"order" : 134,
+				"text" : "debug mode",
+				"type" : "bool",
+				"value" : false
 			},
 			"e6_api" : 
 			{
@@ -294,6 +294,14 @@
 				"type" : "slider",
 				"value" : 4
 			},
+			"server_url" : 
+			{
+				"index" : 2,
+				"order" : 102,
+				"text" : "Walltaker server URL",
+				"type" : "textinput",
+				"value" : "https://www.walltaker.com"
+			},
 			"set_by" : 
 			{
 				"index" : 13,
@@ -458,14 +466,6 @@
 				"text" : "Zoom width",
 				"type" : "slider",
 				"value" : 100
-			},
-			"debug" :
-			{
-				"index" : 1000,
-				"order" : 1000,
-				"text" : "debug mode",
-				"type" : "bool",
-				"value" : "false"
 			}
 		}
 	},
