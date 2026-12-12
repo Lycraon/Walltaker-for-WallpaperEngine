@@ -80,6 +80,8 @@ jobs:
           echo "ARCHIVE_NAME=$ARCHIVE" >> "$GITHUB_ENV"
 
           mkdir -p package
+          PROJECT_DIR="package/Walltaker-for-WallpaperEngine"
+          mkdir -p "$PROJECT_DIR"
           cp -R \
             Index.html \
             project.json \
@@ -87,7 +89,11 @@ jobs:
             styles \
             jQuery \
             fontawesome-free-6.7.2 \
-            package/
+            preview.jpg \
+            LICENSE \
+            README.md \
+            "$PROJECT_DIR/"
+
           (cd package && zip -r "../$ARCHIVE" .)
 
       - name: Upload release archive
