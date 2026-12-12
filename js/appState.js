@@ -13,6 +13,7 @@ export const appState = {
 	lastCanvas: "",
 	lastLinkData: null,
 	lastPostId: "",
+	currentMd5: null,
 	overrideUpdate: false,
 	reloadColors: true,
 	reactPacks: [...settings.reactPacks],
@@ -33,5 +34,6 @@ export const appState = {
 		lastUser: null,
 		lastApiKey: null,
 		overrideUpdate: false,
+		isFavorited: null,
 	},
 };

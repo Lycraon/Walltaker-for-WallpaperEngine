@@ -5,7 +5,12 @@ import { areaNames, areas } from "./areas.js";
 import { settings } from "./settings.js";
 import { packWeights, reactions, reacts } from "./reactions.js";
 import { appState } from "./appState.js";
-import { Debug, generateDebugView } from "./debug.js";
+import {
+  Debug,
+  clearDebugError,
+  generateDebugView,
+  setDebugError,
+} from "./debug.js";
 import { E6Api_, WalltakerApi_ } from "./api.js";
 
 function addStylesheet(path) {
@@ -28,10 +33,31 @@ const WalltakerApi = new WalltakerApi_(appInfo);
 function refreshDebugInfo() {
   if (typeof Debug === 'undefined') return;
 
-  Debug.set('app_name', appInfo.name);
-  Debug.set('app_version', appInfo.version);
-  Debug.set('base_url', WalltakerApi_.NormalizeServerUrl(settings.serverURL));
-  Debug.set('api_key_valid', WalltakerApi_.IsAPIKeyValid(settings.api_key));
+  const baseUrl = WalltakerApi_.NormalizeServerUrl(settings.serverURL);
+  const linkID = settings.linkID?.trim();
+
+  Debug.set('app', {
+    name: appInfo.name,
+    version: appInfo.version,
+  });
+  Debug.set('link', {
+    id: linkID || null,
+    base_url: baseUrl,
+    url: linkID ? `${baseUrl}/links/${linkID}` : null,
+  });
+  Debug.set('api_key', {
+    valid: WalltakerApi_.IsAPIKeyValid(settings.api_key),
+  });
+  Debug.set('media', {
+    key: appState.currentMediaKey,
+    url: appState.currentMediaUrl,
+    md5: appState.currentMd5,
+  });
+  Debug.set('e6', {
+    user: settings.e6_user?.trim() || null,
+    md5: appState.currentMd5,
+    favorited: appState.e6States.isFavorited,
+  });
   refreshDebugView();
 }
 
@@ -51,6 +77,8 @@ function clearWalltakerReconnect() {
 function showWalltakerError(message) {
   $('#centerMessage').html(message);
   SetVisible('#rcenter-center');
+  setDebugError('walltaker', message);
+  refreshDebugView();
   refreshDebugInfo();
 }
 
@@ -211,7 +239,9 @@ function connectWalltakerSocket() {
     try {
       envelope = JSON.parse(event.data);
     } catch (error) {
-      console.error('Invalid Walltaker websocket payload:', error);
+      console.error('[script::connectWalltakerScocket]', 'Invalid Walltaker websocket payload:', error);
+      setDebugError('walltaker_payload', error);
+      refreshDebugView();
       return;
     }
 
@@ -221,6 +251,8 @@ function connectWalltakerSocket() {
 
     if (envelope.type === 'confirm_subscription') {
       console.log('[script::connectWalltakerSocket]', 'Walltaker subscription confirmed');
+      clearDebugError('walltaker');
+      refreshDebugView();
       SetHidden('#rcenter-center');
       watchSetterUser(appState.lastSetBy);
       return;
@@ -254,6 +286,12 @@ function connectWalltakerSocket() {
 
   socket.onerror = (error) => {
     console.error('[script::connectWalltakerSocket]', 'Walltaker websocket error:', error);
+    setDebugError('walltaker_socket', {
+      type: error.type || 'socket_error',
+      readyState: socket.readyState,
+      url: socket.url,
+    });
+    refreshDebugView();
   };
 
   socket.onclose = () => {
@@ -742,12 +780,18 @@ function GetRGBColor(customColor) {
   return customColorAsCSS;
 }
 
-function clearBackground() {
+function clearCurrentPostAppStater() {
   appState.currentMediaKey = null;
   appState.currentMediaUrl = '';
+  appState.currentMd5 = null;
+}
+
+function clearBackground() {
+  clearCurrentPostAppStater();
   appState.bOpacity = '0';
   $('#bVid').attr('src', '');
   $('#bImg').attr('src', '');
+  refreshDebugInfo();
 }
 
 function GetMediaKey(url) {
@@ -786,6 +830,8 @@ function UpdatePostUrl(url) {
 
   appState.currentMediaKey = mediaKey;
   appState.currentMediaUrl = url;
+  appState.currentMd5 = GetMd5(url);
+  refreshDebugInfo();
 }
 
 function preloadImage(url) {
@@ -1349,7 +1395,8 @@ async function e6_Update() {
   console.log('[script::e6_Update]', 'getting md5 of last url ' + appState.lastUrl);
   const md5 = GetMd5(appState.lastUrl);
   console.log(`[script::e6_Update] MD5 of last URL: ${md5}`);
-  if (typeof Debug !== 'undefined') Debug.set('e6_md5', { md5 });
+  appState.currentMd5 = md5;
+  refreshDebugInfo();
   refreshDebugView();
 
   // Early return if e6 is disabled
@@ -1374,6 +1421,8 @@ async function e6_Update() {
     );
     if (e6Data?.posts?.[0]) {
       setE6Info(e6Data.posts[0]);
+      clearDebugError('e6');
+      refreshDebugView();
     } else {
       console.log('[script::e6_Update]', 'No e6 data found, disabling UI...');
       //disable button
@@ -1382,6 +1431,8 @@ async function e6_Update() {
     }
   } catch (error) {
     console.error('[script::e6_Update]', 'Error updating e6 data:', error);
+    setDebugError('e6', error);
+    refreshDebugView();
     //disavle button
     $('#addFav').attr('disabled', true);
     $('#addFav').html(error);
@@ -1413,8 +1464,11 @@ function setE6Info(data) {
   console.log('setting e6 info');
   //enable button
   appState.e6States.lastMd5 = data.files.meta.md5;
+  appState.currentMd5 = data.files.meta.md5;
   appState.e6States.lastUser = settings.e6_user;
   appState.e6States.lastApiKey = settings.e6_api;
+  appState.e6States.isFavorited = data.stats.is_favorited;
+  refreshDebugInfo();
   let state = data.stats.is_favorited ? 'isFav' : 'addFav';
 
   $('#addFav').attr('disabled', false);

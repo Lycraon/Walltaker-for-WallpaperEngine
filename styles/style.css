@@ -254,6 +254,8 @@ button:enabled:hover {
   left: 10px;
   justify-content: left;
   border-radius: 0.45em;
+  -ms-transform: translate(0, -50%);
+  transform: translate(0, -50%);
 }
 
 #center-left {
@@ -267,6 +269,8 @@ button:enabled:hover {
   right: 10px;
   justify-content: right;
   border-radius: 0.45em;
+  -ms-transform: translate(0, -50%);
+  transform: translate(0, -50%);
 }
 
 #center-right {

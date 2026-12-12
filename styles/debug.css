@@ -26,17 +26,23 @@
 }
 
 .debugScope {
-  width: 30%;
+  width: 18%;
   padding-right: 0.5em;
   font-weight: bold;
   text-align: right;
 }
 
 .debugValue {
-  width: 70%;
+  width: 82%;
   text-align: left;
 }
 
 .debugProperty {
   width: 100%;
+  text-align: left;
+}
+
+.debugProperty b,
+.debugProperty strong {
+  font-weight: bold;
 }
