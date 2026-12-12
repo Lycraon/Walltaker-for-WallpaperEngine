@@ -178,12 +178,12 @@ function connectWalltakerSocket() {
   });
   appState.walltakerSubscriptionIdentifier = identifier;
 
-  console.log(`Connecting Walltaker websocket to ${cableUrl}`);
+  console.log('[script::connectWalltakerSocket]',`Connecting Walltaker websocket to ${cableUrl}`);
   const socket = new WebSocket(cableUrl);
   appState.walltakerSocket = socket;
 
   socket.onopen = () => {
-    console.log('Walltaker websocket opened');
+    console.log('[script::connectWalltakerSocket]', 'Walltaker websocket opened');
     socket.send(
       JSON.stringify({
         command: 'subscribe',
@@ -206,7 +206,7 @@ function connectWalltakerSocket() {
     }
 
     if (envelope.type === 'confirm_subscription') {
-      console.log('Walltaker subscription confirmed');
+      console.log('[script::connectWalltakerSocket]', 'Walltaker subscription confirmed');
       SetHidden('#rcenter-center');
       watchSetterUser(appState.lastSetBy);
       return;
@@ -239,11 +239,11 @@ function connectWalltakerSocket() {
   };
 
   socket.onerror = (error) => {
-    console.error('Walltaker websocket error:', error);
+    console.error('[script::connectWalltakerSocket]', 'Walltaker websocket error:', error);
   };
 
   socket.onclose = () => {
-    console.log('Walltaker websocket closed');
+    console.log('[script::connectWalltakerSocket]', 'Walltaker websocket closed');
     if (appState.walltakerSocket === socket) {
       appState.walltakerSocket = null;
       scheduleWalltakerReconnect(intent);
@@ -302,7 +302,7 @@ class UpdateLooper {
 
 window.wallpaperPropertyListener = {
   applyUserProperties: function (properties) {
-    console.log('loading properties');
+    console.log('[script::propertyListener]', 'loading properties');
 
     let realoadSetter = false;
     let reloadCanvas = false;
@@ -431,7 +431,7 @@ window.wallpaperPropertyListener = {
     let packs = Object.keys(reactions).sort(
       (a, b) => (packWeights[b] ?? 0) - (packWeights[a] ?? 0)
     );
-    console.log('[[packs:]]' + packs.toString());
+    console.log('[script::propertyListener]', '[[packs:]]' + packs.toString());
 
     if (SetReactionpacks(packs)) reloadCanvas = true;
 
@@ -441,7 +441,7 @@ window.wallpaperPropertyListener = {
     );
 
     if (customReactions != reactions.customReactions) {
-      console.log(customReactions);
+      console.log('[script::propertyListener]', 'Custom reactions changed:', customReactions);
       reactions.custom = customReactions;
       reloadCanvas = true;
     }
@@ -482,7 +482,7 @@ window.wallpaperPropertyListener = {
  */
 function ProcessProperty(properties, propName, callback) {
   if (!propName?.trim()) {
-    console.error(`Propertyname is empty!`);
+    console.error('[script::ProcessProperty]',`Propertyname is empty!`);
     return false;
   }
 
@@ -495,7 +495,7 @@ function ProcessProperty(properties, propName, callback) {
     callback(properties[propName].value);
     return true;
   } catch (error) {
-    console.error(`Error processing property ${propName}:`, error);
+    console.error('[script::ProcessProperty]', `Error processing property ${propName}:`, error);
   }
 
   return false;
@@ -520,12 +520,12 @@ function ProcessPropertyToSetting(
   settingName = propName
 ) {
   if (!propName?.trim() || !settingName?.trim()) {
-    console.error(`Property- or settingname is empty!`);
+    console.error('[script::ProcessPropertyToSetting]',`Property- or settingname is empty!`);
     return false;
   }
 
   if (!Object.hasOwn(settings, settingName)) {
-    console.error(`Setting ${settingName} not found`);
+    console.error('[script::ProcessPropertyToSetting]', `Setting ${settingName} not found`);
     return false;
   }
 
@@ -533,12 +533,12 @@ function ProcessPropertyToSetting(
     try {
       settings[settingName] = '' + value;
       console.log(
-        `[prop]:${propName} → [setting]:${settingName}| value = ${value}`
+        '[script::ProcessPropertyToSetting]',`prop:${propName} → setting:${settingName} | value = ${value}`
       );
       callback(value);
     } catch (error) {
       console.error(
-        `Error processing propertyToSetting ${propName} to ${settingName}:`,
+        '[script::ProcessPropertyToSetting]',`Error processing propertyToSetting ${propName} to ${settingName}:`,
         error
       );
     }
@@ -552,7 +552,7 @@ function SetApiKey(apiKey) {
 
 // returns true if the reaction packs have changed
 function SetReactionpacks(packs) {
-  console.log('setting reaction packs: ' + packs.toString());
+  console.log('[script::SetReactionpacks]','setting reaction packs: ' + packs.toString());
   const oldPacks = [...appState.reactPacks];
 
   appState.reactPacks = Object.keys(reactions)
@@ -565,7 +565,7 @@ function setCustomUrl(url) {
   disconnectWalltakerSocket();
   appState.lastUrl = url;
   ChangeSettings();
-  console.log('custom url ' + settings.overrideURL);
+  console.log('[script::setCustomUrl]','custom url ' + settings.overrideURL);
 
   settings.showTooltips = false;
   setEvents();
@@ -617,7 +617,7 @@ function ChangeSettings() {
 
 function SetVideoSettings(bVid) {
   if (!bVid) {
-    console.error('[SetVideoSettings] element not found!');
+    console.error('[SetVideoSettings]','element not found!');
     return;
   }
 
@@ -727,13 +727,13 @@ function updateMedia(visibleSelector, url, hiddenSelector) {
 function NewPost_ProcessSetBy(variables, data) {
   //Update appState.lastSetBy
   if (data?.set_by) {
-    console.log(`appState.lastSetBy => ${data.set_by}`);
+    console.log('[script::NewPost_ProcessSetBy]', `appState.lastSetBy => ${data.set_by}`);
     if (appState.lastSetBy !== data.set_by) {
       appState.walltakerWatchedUser = null;
     }
     appState.lastSetBy = data.set_by;
   } else if (!appState.lastSetBy || appState.lastUrl != data.post_url_backup) {
-    console.log('new wallpaer without setBy => anon');
+    console.log('[script::NewPost_ProcessSetBy]', 'new wallpaper without setBy => anon');
     appState.walltakerWatchedUser = null;
     appState.lastSetBy = null;
   }
@@ -761,7 +761,7 @@ function NewPost_ProcessSetterData(variables) {
 }
 
 function NewPost_ProcessReactionButtons(variables) {
-  console.log('processReactionButtons');
+  console.log('[script::NewPost_ProcessReactionButtons]', 'processReactionButtons');
 
   if (!settings.reactPos || settings.reactPos == areaNames.na) {
     return;
@@ -865,7 +865,7 @@ function NewPost_ProcessCurrentResponse(variables, data) {
 }
 
 function NewPost_ProcessE6(variables) {
-  console.log('running newPost e6 method...');
+  console.log('[script::NewPost_ProcessE6]','running newPost e6 method...');
 
   if (
     !settings.e6_Pos ||
@@ -914,7 +914,7 @@ function setNewPost(data) {
   appState.overrideUpdate = false;
   appState.e6States.overrideUpdate = true;
 
-  console.log('Updating link data!');
+  console.log('[script::setNewPost]','Updating link data!', data.post_url_backup);
   UpdatePostUrl(data.post_url_backup);
 
   //String variables for areas
@@ -960,7 +960,7 @@ function setAddFavEvents() {
   updateClickEvent('#addFav', async function () {
     if ($(this).is(':disabled')) return;
 
-    console.log('addFav clicked');
+    console.log('[script::setAddFavEvents]','addFav clicked');
     $('#addFav').attr('disabled', true);
     if (settings.e6_user?.trim() > '' && settings.e6_api?.trim() > '') {
       appState.e6States.overrideUpdate = true;
@@ -987,7 +987,7 @@ function setbVideoEvents() {
   const videoElement = document.getElementById('bVid');
 
   updateOnEvent('#bVid', 'loadeddata', function () {
-    console.log('video loaded data');
+    console.log('[script::setbVideoEvents]','video loaded data');
     SetVisible('#bVid');
     SetHidden('#bImg');
     //if(settings["autoplay"] == "true")
@@ -1000,7 +1000,7 @@ function setbVideoEvents() {
   });
 
   updateClickEvent('#bVid', function () {
-    console.log('video clicked');
+    console.log('[script::setbVideoEvents]','video clicked');
     if (settings.videocontrols === 'noUI')
       this.paused ? this.play() : this.pause();
   });
@@ -1008,7 +1008,7 @@ function setbVideoEvents() {
 
 function setReactDropdownEvents() {
   updateClickEvent('#btn_reactDD', function () {
-    console.log('reactDropDown clicked');
+    console.log('[script::setReactDropdownEvents]','reactDropDown clicked');
     if ($('#reactDD').css('visibility') === 'hidden') {
       SetVisible('#reactDD');
       HandleDDScrollBtns();
@@ -1049,7 +1049,7 @@ function setReactDropdownEvents() {
 }
 
 function reactDDButtonClickEvent(element) {
-  console.log('reactDD_litxt clicked');
+  console.log('[script::reactDDButtonClickEvent]','reactDD_litxt clicked');
 
   $('#btn_reactDD_value').html(element.innerHTML);
   SetHidden('#reactDD');
@@ -1202,25 +1202,25 @@ function hase6PostChanged(md5) {
 }
 
 async function e6_Update() {
-  console.log(`Updating e6 data for user: ${settings.e6_user}`);
+  console.log('[script::e6_Update]',`Updating e6 data for user: ${settings.e6_user}`);
   // Early return if e6 is disabled
   if (!isE6Enabled()) {
-    console.log('e6 is disabled, skipping update...');
+    console.log('[script::e6_Update]', 'e6 is disabled, skipping update...');
     return;
   }
 
-  console.log('getting md5 of last url ' + appState.lastUrl);
+  console.log('[script::e6_Update]', 'getting md5 of last url ' + appState.lastUrl);
   const md5 = GetMd5(appState.lastUrl);
-  console.log(`MD5 of last URL: ${md5}`);
+  console.log(`[script::e6_Update] MD5 of last URL: ${md5}`);
 
   if (!hase6PostChanged(md5)) {
-    console.log('e6 post has not changed, skipping update...');
+    console.log('[script::e6_Update]', 'e6 post has not changed, skipping update...');
     return;
   }
   //TODO: check if last and current md5 are the same
   appState.e6States.overrideUpdate = false;
 
-  console.log('updating e6 userdata for: ' + settings.e6_user);
+  console.log('[script::e6_Update]', 'updating e6 userdata for: ' + settings.e6_user);
   try {
     const e6Data = await E6Api.GetPostInfo(
       md5,
@@ -1230,13 +1230,13 @@ async function e6_Update() {
     if (e6Data && e6Data.posts && e6Data.posts[0]) {
       setE6Info(e6Data.posts[0]);
     } else {
-      console.log('No e6 data found, disabling UI...');
+      console.log('[script::e6_Update]', 'No e6 data found, disabling UI...');
       //disable button
       $('#addFav').attr('disabled', true);
       $('#addFav').html(getAddFavHtml('noData'));
     }
   } catch (error) {
-    console.error('Error updating e6 data:', error);
+    console.error('[script::e6_Update]', 'Error updating e6 data:', error);
     //disavle button
     $('#addFav').attr('disabled', true);
     $('#addFav').html(error);
