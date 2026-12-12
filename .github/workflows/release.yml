@@ -43,15 +43,21 @@ jobs:
           text = metadata_path.read_text(encoding="utf-8")
           version = os.environ["RELEASE_VERSION"]
 
-          text, count = re.subn(
-              r'(\bversion\s*:\s*)["\'][^"\']*["\']',
-              rf'\1"{version}"',
-              text,
-              count=1,
-          )
-          if count != 1:
-              raise RuntimeError("Could not find exactly one app version in js/metadata.js")
+          lines = text.splitlines()
+          matches = [
+              index
+              for index, line in enumerate(lines)
+              if re.search(r'\bversion\s*:', line)
+          ]
+          if len(matches) != 1:
+              raise RuntimeError(
+                  f"Expected exactly one app version in js/metadata.js, found {len(matches)}"
+              )
 
+          index = matches[0]
+          indent = lines[index][:len(lines[index]) - len(lines[index].lstrip())]
+          lines[index] = f'{indent}version: "{version}",'
+          text = "\n".join(lines) + ("\n" if text.endswith("\n") else "")
           metadata_path.write_text(text, encoding="utf-8")
           PY
 
@@ -59,8 +65,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -F 'version: "' >> /dev/null
-          grep -F "version: \"${RELEASE_VERSION}\"" js/metadata.js
+          if ! grep -F "version: \"${RELEASE_VERSION}\"" js/metadata.js; then
+            echo "Metadata version does not match release tag '${RELEASE_VERSION}'"
+            sed -n '/version/p' js/metadata.js
+            exit 1
+          fi
 
       - name: Package wallpaper
         shell: bash
