@@ -17,10 +17,7 @@ You have too much money, or just want to tip me a coffee:
 
 # Installation
 [![Download Latest Version](https://img.shields.io/github/v/release/Lycraon/Walltaker-for-WallpaperEngine?style=for-the-badge&label=Download%20Latest)](https://github.com/Lycraon/Walltaker-for-WallpaperEngine/releases/latest)
-[![Download Latest Preview](https://img.shields.io/github/v/release/Lycraon/Walltaker-for-WallpaperEngine?include_prereleases&style=for-the-badge&label=Download%20Preview)](https://github.com/Lycraon/Walltaker-for-WallpaperEngine/releases)
-<!--a href="https://github.com/Lycraon/Walltaker-for-WallpaperEngine/releases">
-  <img src="https://img.shields.io/badge/Download-Preview-7c3aed?style=for-the-badge">
-</a-->
+[![Download Latest Preview](https://img.shields.io/github/v/release/Lycraon/Walltaker-for-WallpaperEngine?include_prereleases&style=for-the-badge&label=Download%20Preview&color=orange)](https://github.com/Lycraon/Walltaker-for-WallpaperEngine/releases)
 
 - Download SourceCode.zip
 - Put "Walltaker-for-WallpaperEngine" folder in [WallpaperEngine Path*]\projects\myprojects
