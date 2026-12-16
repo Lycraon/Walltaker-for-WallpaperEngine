@@ -1,3 +1,5 @@
+
+
 # Walltaker-for-WallpaperEngine
 
 A wallpaper for Wallpaper Engine that shows an e621 post from your Walltaker link as your background.
@@ -14,7 +16,7 @@ You have too much money, or just want to tip me a coffee:
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/lyrcaon)
 
 # Installation
-
+[![Download Latest Version](https://img.shields.io/github/v/release/Lycraon/Walltaker-for-WallpaperEngine?style=for-the-badge&label=Download%20Latest)](https://github.com/USERNAME/REPOSITORY/releases/latest)
 - Download SourceCode.zip
 - Put "Walltaker-for-WallpaperEngine" folder in [WallpaperEngine Path*]\projects\myprojects
 
