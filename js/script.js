@@ -216,7 +216,10 @@ function connectWalltakerSocket() {
   appState.walltakerSocket.subscriptionIdentifier = identifier;
 
   log.info('connectWalltakerSocket', 'Connecting Walltaker websocket to', cableUrl);
-  const socket = new WebSocket(cableUrl);
+  const socketUrl = new URL(cableUrl);
+  const apiKey = settings.api_key?.trim();
+  if (apiKey) socketUrl.searchParams.set('api_key', apiKey);
+  const socket = new WebSocket(socketUrl.toString());
   appState.walltakerSocket.socket = socket;
 
   socket.onopen = () => {
@@ -435,6 +438,9 @@ window.wallpaperPropertyListener = {
         reloadCanvas = true;
         appState.walltakerSocket.watchedUser = null;
         watchSetterUser(appState.lastSetBy);
+        if (appState.walltakerSocket.subscriptionIdentifier) {
+          connectWalltakerSocket();
+        }
       }
     });
 
